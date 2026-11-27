@@ -1,0 +1,114 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  labels: &labels
+    app.kubernetes.io/name: vllm
+    app.kubernetes.io/component: inference
+spec:
+  replicas: 1
+  # One GPU per replica and no spare GPU to surge into: Recreate avoids a
+  # rollout deadlock. On a node pool with spare GPUs use
+  # RollingUpdate{maxSurge: 1, maxUnavailable: 0}.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vllm
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      runtimeClassName: nvidia
+      # A Service named `vllm` makes kubelet inject VLLM_PORT=tcp://... which
+      # vLLM parses as its own config env var and crashes. Disable docker-style links.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        # Block (instead of CrashLoopBackOff) until the prefetch Job has put
+        # the weights on the PVC. No network access needed.
+        - name: wait-for-weights
+          image: vllm/vllm-openai:v0.34.0
+          command: ["python3", "-c"]
+          args:
+            - |
+              import os, time
+              from huggingface_hub import snapshot_download
+              while True:
+                  try:
+                      print(snapshot_download(os.environ["MODEL_ID"], local_files_only=True)); break
+                  except Exception as e:
+                      print("weights not ready:", type(e).__name__, flush=True); time.sleep(10)
+          env:
+            - {name: HF_HOME, value: /cache/huggingface}
+            - {name: MODEL_ID, value: Qwen/Qwen2.5-3B-Instruct-AWQ}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: model-cache, mountPath: /cache}
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.34.0
+          args: ["--config", "/etc/vllm/config.yaml"]
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: HF_HOME, value: /cache/huggingface}
+            # torch.compile / CUDA graph artifacts survive restarts on the PVC.
+            - {name: VLLM_CACHE_ROOT, value: /cache/vllm}
+            # Weights are prefetched by the model-prefetch Job; never hit the Hub at runtime.
+            - {name: HF_HUB_OFFLINE, value: "1"}
+          resources:
+            requests:
+              cpu: "2"
+              memory: 6Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 12Gi
+              nvidia.com/gpu: 1
+          # /health only answers once the engine has loaded weights, profiled
+          # memory and captured CUDA graphs, so "container up" != "ready".
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 60   # up to 10 min for a cold start
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          lifecycle:
+            preStop:
+              # Let endpoint removal propagate to the gateway before SIGTERM;
+              # vLLM then drains in-flight requests (shutdown-timeout).
+              sleep: {seconds: 10}
+          volumeMounts:
+            - {name: model-cache, mountPath: /cache}
+            - {name: config, mountPath: /etc/vllm, readOnly: true}
+            - {name: dshm, mountPath: /dev/shm}
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: model-cache
+        - name: config
+          configMap:
+            name: vllm-config
+        - name: dshm
+          emptyDir: {medium: Memory, sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm
+  labels:
+    app.kubernetes.io/name: vllm
+spec:
+  selector:
+    app.kubernetes.io/name: vllm
+  ports:
+    - {name: http, port: 8000, targetPort: http}

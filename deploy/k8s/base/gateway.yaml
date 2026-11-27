@@ -1,0 +1,119 @@
+# Thin L7 gateway in front of vLLM: API-key auth, per-key rate limiting,
+# streaming-safe proxying, and a single place to add canary routing later.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+data:
+  # Rendered by the nginx image's envsubst entrypoint (only defined env vars
+  # are substituted, so nginx $variables are left alone).
+  default.conf.template: |
+    # "Bearer <key>" strings are longer than the default 64-byte bucket.
+    map_hash_bucket_size 128;
+
+    map $http_authorization $api_key_ok {
+      default 0;
+      "Bearer ${GATEWAY_API_KEY}" 1;
+    }
+
+    # Keyed on the API key, not client IP: load tests come from one IP.
+    limit_req_zone $http_authorization zone=per_key:10m rate=${GATEWAY_RATE_LIMIT};
+    limit_req_status 429;
+
+    upstream vllm {
+      server vllm.llm-serving.svc.cluster.local:8000;
+      keepalive 64;
+    }
+
+    log_format json escape=json '{"ts":"$time_iso8601","status":$status,'
+      '"method":"$request_method","uri":"$uri","req_time":$request_time,'
+      '"upstream_time":"$upstream_response_time","bytes":$bytes_sent}';
+
+    server {
+      listen 8080;
+      access_log /dev/stdout json;
+
+      location = /healthz { access_log off; return 200 "ok\n"; }
+
+      location /v1/ {
+        if ($api_key_ok = 0) { return 401 '{"error":"invalid api key"}\n'; }
+        limit_req zone=per_key burst=${GATEWAY_RATE_BURST} nodelay;
+
+        proxy_pass http://vllm;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Authorization "";   # vLLM itself is not exposed
+        # Token streaming (SSE): never buffer.
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        client_max_body_size 4m;
+      }
+
+      location / { return 404; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.29-alpine
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - name: GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef: {name: gateway-api-key, key: GATEWAY_API_KEY}
+            - {name: GATEWAY_RATE_LIMIT, value: "100r/s"}
+            - {name: GATEWAY_RATE_BURST, value: "200"}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: templates
+              mountPath: /etc/nginx/templates/default.conf.template
+              subPath: default.conf.template
+              readOnly: true
+      volumes:
+        - name: templates
+          configMap:
+            name: gateway-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels:
+    app.kubernetes.io/name: gateway
+spec:
+  type: LoadBalancer   # k3s ServiceLB locally; a cloud LB / Ingress in production
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - {name: http, port: 8088, targetPort: http}
