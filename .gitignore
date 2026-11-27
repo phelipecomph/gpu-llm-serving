@@ -1,0 +1,23 @@
+# Private working notes (not published)
+AGENT_PROMPT.md
+
+# Secrets
+.env
+*.env
+!.env.example
+
+# Model weights / caches
+models/
+hf-cache/
+.cache/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
