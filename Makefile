@@ -9,7 +9,8 @@ OVERLAY    ?= deploy/k8s/overlays/local
 -include .env
 export
 
-.PHONY: up bootstrap secrets deploy prefetch wait status down smoke validate dashboard
+.PHONY: up bootstrap secrets deploy prefetch wait status down smoke validate dashboard \
+        autoscale-demo exclusive bench-sweep bench-resilience charts
 
 up: secrets deploy prefetch wait smoke ## Full bring-up on the local k3s cluster
 
@@ -37,6 +38,30 @@ prefetch: ## Wait for model weights to be on the PVC
 wait: ## Wait until vLLM has loaded the model and is Ready
 	$(KUBECTL) -n $(NS) rollout status deploy/vllm --timeout=15m
 	$(KUBECTL) -n $(NS) rollout status deploy/gateway --timeout=2m
+
+autoscale-demo: ## Time-slice the GPU into 2 units and deploy the KEDA 1<->2 overlay
+	$(KUBECTL) label node --all nvidia.com/device-plugin.config=timeslice --overwrite
+	$(KUBECTL) -n $(NS) delete job model-prefetch --ignore-not-found
+	$(MAKE) deploy OVERLAY=deploy/k8s/overlays/local-autoscale prefetch wait
+
+exclusive: ## Back to 1 GPU = 1 replica and the main 3B deployment
+	$(KUBECTL) -n $(NS) delete scaledobject vllm --ignore-not-found
+	$(KUBECTL) label node --all nvidia.com/device-plugin.config=exclusive --overwrite
+	$(KUBECTL) -n $(NS) delete job model-prefetch --ignore-not-found
+	$(MAKE) deploy prefetch
+	$(KUBECTL) -n $(NS) scale deploy vllm --replicas=1
+	$(MAKE) wait
+
+bench-sweep: ## Concurrency sweep 1..128 on ShareGPT (results/phase4-sweep-*)
+	scripts/bench/sweep.sh results/phase4-sweep-3b-awq
+
+bench-resilience: ## Kill the vLLM pod under load (graceful and forced)
+	scripts/bench/resilience.py --kill-mode graceful --out results/phase4-resilience/graceful
+	$(MAKE) wait
+	scripts/bench/resilience.py --kill-mode force --out results/phase4-resilience/force
+
+charts: ## Regenerate charts and results tables from raw results
+	scripts/analysis/make_charts.py
 
 smoke: ## One chat completion through the gateway
 	@curl -sf http://localhost:8088/v1/chat/completions \

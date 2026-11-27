@@ -1,0 +1,28 @@
+# Experiment: Qwen2.5-1.5B-Instruct FP16 (quantization A/B)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../base
+configMapGenerator:
+  - name: vllm-config
+    behavior: replace
+    files:
+      - config.yaml=config/vllm.yaml
+patches:
+  - target: {kind: Job, name: model-prefetch}
+    patch: |
+      - op: add
+        path: /spec/template/spec/hostNetwork
+        value: true
+      - op: add
+        path: /spec/template/spec/dnsPolicy
+        value: Default
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: "Qwen/Qwen2.5-1.5B-Instruct"
+  - target: {kind: Deployment, name: vllm}
+    patch: |
+      - op: replace
+        path: /spec/template/spec/initContainers/0/env/1/value
+        value: "Qwen/Qwen2.5-1.5B-Instruct"
