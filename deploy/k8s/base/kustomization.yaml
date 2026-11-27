@@ -5,7 +5,14 @@ resources:
   - namespace.yaml
   - pvc-model-cache.yaml
   - job-model-prefetch.yaml
-  - vllm-config.yaml
   - vllm-deployment.yaml
   - gateway.yaml
   - networkpolicy.yaml
+configMapGenerator:
+  # Hash-suffixed names: any config change rolls the pods that mount it.
+  - name: vllm-config
+    files:
+      - config.yaml=config/vllm.yaml
+  - name: gateway-config
+    files:
+      - default.conf.template=config/gateway.conf.template

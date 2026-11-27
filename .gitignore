@@ -21,3 +21,6 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# Benchmark datasets (downloaded by scripts/bench/fetch_dataset.sh)
+data/

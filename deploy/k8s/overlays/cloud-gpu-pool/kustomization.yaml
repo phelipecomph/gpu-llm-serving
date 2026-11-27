@@ -1,0 +1,54 @@
+# Same manifests on a managed cloud GPU node pool (EKS/GKE), one GPU per
+# replica, scaled 2..8 by KEDA on queue depth with the cluster autoscaler
+# adding GPU nodes underneath. Validated with kubeconform; not executed here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../base
+  - pdb.yaml
+components:
+  - ../../components/autoscaling
+configMapGenerator:
+  - name: vllm-config
+    behavior: replace
+    files:
+      - config.yaml=config/vllm.yaml
+patches:
+  - target: {kind: ScaledObject, name: vllm}
+    patch: |
+      - {op: replace, path: /spec/minReplicaCount, value: 2}
+      - {op: replace, path: /spec/maxReplicaCount, value: 8}
+  # Many replicas on many nodes can't share a RWO volume: weights come from a
+  # ReadWriteMany volume (EFS / Filestore) populated once by the prefetch Job.
+  - target: {kind: PersistentVolumeClaim, name: model-cache}
+    patch: |
+      - {op: replace, path: /spec/accessModes, value: [ReadWriteMany]}
+      - {op: add, path: /spec/storageClassName, value: shared-rwx}
+  - target: {kind: Deployment, name: vllm}
+    patch: |
+      # Spare GPU capacity exists in a pool: zero-downtime rollouts.
+      - op: replace
+        path: /spec/strategy
+        value: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value: {node-pool: gpu-l4}
+      - op: add
+        path: /spec/template/spec/tolerations
+        value: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector: {matchLabels: {app.kubernetes.io/name: vllm}}
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: 1}
+          limits: {memory: 32Gi, nvidia.com/gpu: 1}
+  - target: {kind: Service, name: gateway}
+    patch: |
+      - {op: replace, path: /spec/type, value: ClusterIP}

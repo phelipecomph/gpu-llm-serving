@@ -1,0 +1,12 @@
+# Dedicated GPU per replica (e.g. L4 24 GB / A10G 24 GB): no desktop sharing
+# the device, so use most of the VRAM for KV cache.
+model: Qwen/Qwen2.5-3B-Instruct-AWQ
+served-model-name: qwen2.5-3b-instruct
+quantization: awq_marlin
+gpu-memory-utilization: 0.90
+max-model-len: 8192
+max-num-seqs: 128
+enable-prefix-caching: true
+shutdown-timeout: 30
+disable-log-requests: true
+port: 8000

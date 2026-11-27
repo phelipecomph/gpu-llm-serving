@@ -62,10 +62,10 @@ spec:
           resources:
             requests:
               cpu: "2"
-              memory: 6Gi
+              memory: 4Gi   # measured RSS ~2.9 GiB
               nvidia.com/gpu: 1
             limits:
-              memory: 12Gi
+              memory: 8Gi
               nvidia.com/gpu: 1
           # /health only answers once the engine has loaded weights, profiled
           # memory and captured CUDA graphs, so "container up" != "ready".
@@ -108,6 +108,21 @@ metadata:
   labels:
     app.kubernetes.io/name: vllm
 spec:
+  selector:
+    app.kubernetes.io/name: vllm
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+---
+# Per-pod DNS records for the gateway's dynamic upstream.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-headless
+  labels:
+    app.kubernetes.io/name: vllm-headless
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
   selector:
     app.kubernetes.io/name: vllm
   ports:

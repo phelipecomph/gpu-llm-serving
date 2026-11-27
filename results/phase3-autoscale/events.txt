@@ -1,0 +1,187 @@
+TIME                   REASON                  OBJ                        MSG
+<nil>                  Scheduled               gateway-55494567cd-4tnps   Successfully assigned llm-serving/gateway-55494567cd-4tnps to destroyer
+2026-11-27T23:05:48Z   Pulled                  gateway-55494567cd-4tnps   Container image "nginx:1.29-alpine" already present on machine and can be accessed by the pod
+2026-11-27T23:05:48Z   Created                 gateway-55494567cd-4tnps   Container created
+2026-11-27T23:05:48Z   Started                 gateway-55494567cd-4tnps   Container started
+2026-11-27T23:05:48Z   Unhealthy               gateway-55494567cd-4tnps   Readiness probe failed: Get "http://10.42.0.37:8080/healthz": dial tcp 10.42.0.37:8080: connect: connection refused
+<nil>                  Scheduled               gateway-55494567cd-qp54t   Successfully assigned llm-serving/gateway-55494567cd-qp54t to destroyer
+2026-11-27T23:05:46Z   Pulled                  gateway-55494567cd-qp54t   Container image "nginx:1.29-alpine" already present on machine and can be accessed by the pod
+2026-11-27T23:05:46Z   Created                 gateway-55494567cd-qp54t   Container created
+2026-11-27T23:05:46Z   Started                 gateway-55494567cd-qp54t   Container started
+2026-11-27T23:05:46Z   Unhealthy               gateway-55494567cd-qp54t   Readiness probe failed: Get "http://10.42.0.36:8080/healthz": dial tcp 10.42.0.36:8080: connect: connection refused
+2026-11-27T23:05:44Z   SuccessfulCreate        gateway-55494567cd         Created pod: gateway-55494567cd-qp54t
+2026-11-27T23:05:46Z   SuccessfulCreate        gateway-55494567cd         Created pod: gateway-55494567cd-4tnps
+<nil>                  Scheduled               gateway-5bd948db55-5957k   Successfully assigned llm-serving/gateway-5bd948db55-5957k to destroyer
+2026-11-27T22:22:13Z   Pulling                 gateway-5bd948db55-5957k   Pulling image "nginx:1.29-alpine"
+2026-11-27T22:22:18Z   Pulled                  gateway-5bd948db55-5957k   Successfully pulled image "nginx:1.29-alpine" in 5.404s (5.404s including waiting). Image size: 26013346 bytes.
+2026-11-27T22:33:02Z   Created                 gateway-5bd948db55-5957k   Container created
+2026-11-27T22:33:02Z   Started                 gateway-5bd948db55-5957k   Container started
+2026-11-27T22:33:02Z   Unhealthy               gateway-5bd948db55-5957k   Readiness probe failed: Get "http://10.42.0.11:8080/healthz": dial tcp 10.42.0.11:8080: connect: connection refused
+2026-11-27T22:25:11Z   Unhealthy               gateway-5bd948db55-5957k   Liveness probe failed: Get "http://10.42.0.11:8080/healthz": dial tcp 10.42.0.11:8080: connect: connection refused
+2026-11-27T22:33:02Z   Pulled                  gateway-5bd948db55-5957k   Container image "nginx:1.29-alpine" already present on machine and can be accessed by the pod
+2026-11-27T22:27:34Z   BackOff                 gateway-5bd948db55-5957k   Back-off restarting failed container nginx in pod gateway-5bd948db55-5957k_llm-serving(d4ee97ff-7da7-4a8a-a17b-a4541220694b)
+<nil>                  Scheduled               gateway-5bd948db55-rxlqk   Successfully assigned llm-serving/gateway-5bd948db55-rxlqk to destroyer
+2026-11-27T22:22:13Z   Pulling                 gateway-5bd948db55-rxlqk   Pulling image "nginx:1.29-alpine"
+2026-11-27T22:22:18Z   Pulled                  gateway-5bd948db55-rxlqk   Successfully pulled image "nginx:1.29-alpine" in 5.424s (5.424s including waiting). Image size: 26013346 bytes.
+2026-11-27T22:33:08Z   Created                 gateway-5bd948db55-rxlqk   Container created
+2026-11-27T22:33:08Z   Started                 gateway-5bd948db55-rxlqk   Container started
+2026-11-27T22:28:06Z   Unhealthy               gateway-5bd948db55-rxlqk   Readiness probe failed: Get "http://10.42.0.10:8080/healthz": dial tcp 10.42.0.10:8080: connect: connection refused
+2026-11-27T22:25:11Z   Unhealthy               gateway-5bd948db55-rxlqk   Liveness probe failed: Get "http://10.42.0.10:8080/healthz": dial tcp 10.42.0.10:8080: connect: connection refused
+2026-11-27T22:33:08Z   Pulled                  gateway-5bd948db55-rxlqk   Container image "nginx:1.29-alpine" already present on machine and can be accessed by the pod
+2026-11-27T22:32:55Z   BackOff                 gateway-5bd948db55-rxlqk   Back-off restarting failed container nginx in pod gateway-5bd948db55-rxlqk_llm-serving(fd6eec5a-a664-4334-ab2e-2687e121ad41)
+2026-11-27T22:22:11Z   SuccessfulCreate        gateway-5bd948db55         Created pod: gateway-5bd948db55-rxlqk
+2026-11-27T22:22:11Z   SuccessfulCreate        gateway-5bd948db55         Created pod: gateway-5bd948db55-5957k
+2026-11-27T22:35:54Z   SuccessfulDelete        gateway-5bd948db55         Deleted pod: gateway-5bd948db55-rxlqk
+2026-11-27T22:35:56Z   SuccessfulDelete        gateway-5bd948db55         Deleted pod: gateway-5bd948db55-5957k
+<nil>                  Scheduled               gateway-66f7b54d6b-5sjh4   Successfully assigned llm-serving/gateway-66f7b54d6b-5sjh4 to destroyer
+2026-11-27T22:35:56Z   Pulled                  gateway-66f7b54d6b-5sjh4   Container image "nginx:1.29-alpine" already present on machine and can be accessed by the pod
+2026-11-27T22:35:56Z   Created                 gateway-66f7b54d6b-5sjh4   Container created
+2026-11-27T22:35:56Z   Started                 gateway-66f7b54d6b-5sjh4   Container started
+2026-11-27T22:35:56Z   Unhealthy               gateway-66f7b54d6b-5sjh4   Readiness probe failed: Get "http://10.42.0.19:8080/healthz": dial tcp 10.42.0.19:8080: connect: connection refused
+2026-11-27T23:05:52Z   FailedMount             gateway-66f7b54d6b-5sjh4   MountVolume.SetUp failed for volume "templates" : configmap "gateway-config" not found
+2026-11-27T23:05:48Z   Killing                 gateway-66f7b54d6b-5sjh4   Stopping container nginx
+<nil>                  Scheduled               gateway-66f7b54d6b-9b7dt   Successfully assigned llm-serving/gateway-66f7b54d6b-9b7dt to destroyer
+2026-11-27T22:35:53Z   Pulled                  gateway-66f7b54d6b-9b7dt   Container image "nginx:1.29-alpine" already present on machine and can be accessed by the pod
+2026-11-27T22:35:53Z   Created                 gateway-66f7b54d6b-9b7dt   Container created
+2026-11-27T22:35:53Z   Started                 gateway-66f7b54d6b-9b7dt   Container started
+2026-11-27T22:35:53Z   Unhealthy               gateway-66f7b54d6b-9b7dt   Readiness probe failed: Get "http://10.42.0.17:8080/healthz": dial tcp 10.42.0.17:8080: connect: connection refused
+2026-11-27T23:05:46Z   Killing                 gateway-66f7b54d6b-9b7dt   Stopping container nginx
+2026-11-27T22:35:52Z   SuccessfulCreate        gateway-66f7b54d6b         Created pod: gateway-66f7b54d6b-9b7dt
+2026-11-27T22:35:54Z   SuccessfulCreate        gateway-66f7b54d6b         Created pod: gateway-66f7b54d6b-5sjh4
+2026-11-27T23:05:46Z   SuccessfulDelete        gateway-66f7b54d6b         Deleted pod: gateway-66f7b54d6b-9b7dt
+2026-11-27T23:05:48Z   SuccessfulDelete        gateway-66f7b54d6b         Deleted pod: gateway-66f7b54d6b-5sjh4
+2026-11-27T22:22:11Z   EnsuringLoadBalancer    gateway                    Ensuring load balancer
+2026-11-27T22:22:11Z   AppliedDaemonSet        gateway                    Applied LoadBalancer DaemonSet kube-system/svclb-gateway-a1edb9ac
+2026-11-27T22:22:11Z   ScalingReplicaSet       gateway                    Scaled up replica set gateway-5bd948db55 from 0 to 2
+2026-11-27T22:22:21Z   UpdatedLoadBalancer     gateway                    Updated LoadBalancer with new IPs: [] -> [192.168.12.2]
+2026-11-27T22:35:52Z   ScalingReplicaSet       gateway                    Scaled up replica set gateway-66f7b54d6b from 0 to 1
+2026-11-27T23:05:54Z   UpdatedLoadBalancer     gateway                    Updated LoadBalancer with new IPs: [192.168.12.2] -> [192.168.12.2]
+2026-11-27T22:35:54Z   ScalingReplicaSet       gateway                    Scaled down replica set gateway-5bd948db55 from 2 to 1
+2026-11-27T22:35:54Z   ScalingReplicaSet       gateway                    Scaled up replica set gateway-66f7b54d6b from 1 to 2
+2026-11-27T22:35:56Z   ScalingReplicaSet       gateway                    Scaled down replica set gateway-5bd948db55 from 1 to 0
+2026-11-27T23:05:44Z   ScalingReplicaSet       gateway                    Scaled up replica set gateway-55494567cd from 0 to 1
+2026-11-27T23:05:46Z   ScalingReplicaSet       gateway                    Scaled down replica set gateway-66f7b54d6b from 2 to 1
+2026-11-27T23:05:46Z   ScalingReplicaSet       gateway                    Scaled up replica set gateway-55494567cd from 1 to 2
+2026-11-27T23:05:48Z   ScalingReplicaSet       gateway                    Scaled down replica set gateway-66f7b54d6b from 1 to 0
+2026-11-27T22:22:11Z   WaitForFirstConsumer    model-cache                waiting for first consumer to be created before binding
+2026-11-27T22:22:19Z   ExternalProvisioning    model-cache                Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+2026-11-27T22:22:11Z   Provisioning            model-cache                External provisioner is provisioning volume for claim "llm-serving/model-cache"
+2026-11-27T22:22:22Z   ProvisioningSucceeded   model-cache                Successfully provisioned volume pvc-cce2ee91-b7d2-4c3e-b927-cf3a31a59221
+<nil>                  FailedScheduling        model-prefetch-bn752       running PreBind plugin "VolumeBinding": Operation cannot be fulfilled on persistentvolumeclaims "model-cache": the object has been modified; please apply your changes to the latest version and try again
+<nil>                  Scheduled               model-prefetch-bn752       Successfully assigned llm-serving/model-prefetch-bn752 to destroyer
+2026-11-27T22:22:55Z   Pulled                  model-prefetch-bn752       Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:22:55Z   Created                 model-prefetch-bn752       Container created
+2026-11-27T22:22:55Z   Started                 model-prefetch-bn752       Container started
+2026-11-27T22:35:51Z   Killing                 model-prefetch-bn752       Stopping container prefetch
+<nil>                  Scheduled               model-prefetch-gr8h4       Successfully assigned llm-serving/model-prefetch-gr8h4 to destroyer
+2026-11-27T22:35:52Z   Pulled                  model-prefetch-gr8h4       Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:35:52Z   Created                 model-prefetch-gr8h4       Container created
+2026-11-27T22:35:52Z   Started                 model-prefetch-gr8h4       Container started
+<nil>                  Scheduled               model-prefetch-k8dmp       Successfully assigned llm-serving/model-prefetch-k8dmp to destroyer
+2026-11-27T23:07:45Z   Pulled                  model-prefetch-k8dmp       Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:07:45Z   Created                 model-prefetch-k8dmp       Container created
+2026-11-27T23:07:45Z   Started                 model-prefetch-k8dmp       Container started
+2026-11-27T22:22:11Z   SuccessfulCreate        model-prefetch             Created pod: model-prefetch-bn752
+2026-11-27T22:35:52Z   SuccessfulCreate        model-prefetch             Created pod: model-prefetch-gr8h4
+2026-11-27T22:36:43Z   Completed               model-prefetch             Job completed
+2026-11-27T23:07:45Z   SuccessfulCreate        model-prefetch             Created pod: model-prefetch-k8dmp
+2026-11-27T23:08:39Z   Completed               model-prefetch             Job completed
+2026-11-27T22:20:13Z   Pulled                  prepull-vllm               Successfully pulled image "vllm/vllm-openai:v0.34.0" in 11m32.412s (11m32.412s including waiting). Image size: 10036574238 bytes.
+2026-11-27T22:20:13Z   Created                 prepull-vllm               Container created
+2026-11-27T22:20:13Z   Started                 prepull-vllm               Container started
+<nil>                  Scheduled               vllm-65f6fb6cd8-46ctz      Successfully assigned llm-serving/vllm-65f6fb6cd8-46ctz to destroyer
+2026-11-27T23:08:03Z   Pulled                  vllm-65f6fb6cd8-46ctz      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:08:03Z   Created                 vllm-65f6fb6cd8-46ctz      Container created
+2026-11-27T23:08:03Z   Started                 vllm-65f6fb6cd8-46ctz      Container started
+2026-11-27T23:08:37Z   Pulled                  vllm-65f6fb6cd8-46ctz      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:08:37Z   Created                 vllm-65f6fb6cd8-46ctz      Container created
+2026-11-27T23:08:37Z   Started                 vllm-65f6fb6cd8-46ctz      Container started
+2026-11-27T23:09:21Z   Unhealthy               vllm-65f6fb6cd8-46ctz      Startup probe failed: Get "http://10.42.0.39:8000/health": dial tcp 10.42.0.39:8000: connect: connection refused
+2026-11-27T23:08:01Z   SuccessfulCreate        vllm-65f6fb6cd8            Created pod: vllm-65f6fb6cd8-46ctz
+<nil>                  Scheduled               vllm-6ccf58b8cc-t42kb      Successfully assigned llm-serving/vllm-6ccf58b8cc-t42kb to destroyer
+2026-11-27T23:03:32Z   Pulled                  vllm-6ccf58b8cc-t42kb      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:03:32Z   Created                 vllm-6ccf58b8cc-t42kb      Container created
+2026-11-27T23:03:32Z   Started                 vllm-6ccf58b8cc-t42kb      Container started
+2026-11-27T23:03:34Z   Pulled                  vllm-6ccf58b8cc-t42kb      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:03:34Z   Created                 vllm-6ccf58b8cc-t42kb      Container created
+2026-11-27T23:03:34Z   Started                 vllm-6ccf58b8cc-t42kb      Container started
+2026-11-27T23:04:20Z   Unhealthy               vllm-6ccf58b8cc-t42kb      Startup probe failed: Get "http://10.42.0.35:8000/health": dial tcp 10.42.0.35:8000: connect: connection refused
+2026-11-27T23:05:45Z   Killing                 vllm-6ccf58b8cc-t42kb      Stopping container vllm
+2026-11-27T23:03:30Z   SuccessfulCreate        vllm-6ccf58b8cc            Created pod: vllm-6ccf58b8cc-t42kb
+2026-11-27T23:05:45Z   SuccessfulDelete        vllm-6ccf58b8cc            Deleted pod: vllm-6ccf58b8cc-t42kb
+<nil>                  Scheduled               vllm-6fdf74445b-jkch4      Successfully assigned llm-serving/vllm-6fdf74445b-jkch4 to destroyer
+2026-11-27T23:06:00Z   Pulled                  vllm-6fdf74445b-jkch4      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:06:00Z   Created                 vllm-6fdf74445b-jkch4      Container created
+2026-11-27T23:06:01Z   Started                 vllm-6fdf74445b-jkch4      Container started
+2026-11-27T23:06:01Z   Pulled                  vllm-6fdf74445b-jkch4      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:06:01Z   Created                 vllm-6fdf74445b-jkch4      Container created
+2026-11-27T23:06:02Z   Started                 vllm-6fdf74445b-jkch4      Container started
+2026-11-27T23:06:49Z   Unhealthy               vllm-6fdf74445b-jkch4      Startup probe failed: Get "http://10.42.0.38:8000/health": dial tcp 10.42.0.38:8000: connect: connection refused
+2026-11-27T23:07:45Z   Killing                 vllm-6fdf74445b-jkch4      Stopping container vllm
+2026-11-27T23:05:59Z   SuccessfulCreate        vllm-6fdf74445b            Created pod: vllm-6fdf74445b-jkch4
+2026-11-27T23:07:45Z   SuccessfulDelete        vllm-6fdf74445b            Deleted pod: vllm-6fdf74445b-jkch4
+<nil>                  Scheduled               vllm-78cb9dfdb6-chdnj      Successfully assigned llm-serving/vllm-78cb9dfdb6-chdnj to destroyer
+2026-11-27T22:34:11Z   Pulled                  vllm-78cb9dfdb6-chdnj      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:34:11Z   Created                 vllm-78cb9dfdb6-chdnj      Container created
+2026-11-27T22:34:11Z   Started                 vllm-78cb9dfdb6-chdnj      Container started
+2026-11-27T22:28:53Z   Unhealthy               vllm-78cb9dfdb6-chdnj      Startup probe failed: Get "http://10.42.0.14:8000/health": dial tcp 10.42.0.14:8000: connect: connection refused
+2026-11-27T22:32:50Z   BackOff                 vllm-78cb9dfdb6-chdnj      Back-off restarting failed container vllm in pod vllm-78cb9dfdb6-chdnj_llm-serving(5f3bf535-bb3e-461f-a84a-24c5a4a33350)
+2026-11-27T22:22:11Z   SuccessfulCreate        vllm-78cb9dfdb6            Created pod: vllm-78cb9dfdb6-chdnj
+2026-11-27T22:35:52Z   SuccessfulDelete        vllm-78cb9dfdb6            Deleted pod: vllm-78cb9dfdb6-chdnj
+<nil>                  Scheduled               vllm-798f5f4d7-xwrth       Successfully assigned llm-serving/vllm-798f5f4d7-xwrth to destroyer
+2026-11-27T22:35:54Z   Pulled                  vllm-798f5f4d7-xwrth       Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:35:54Z   Created                 vllm-798f5f4d7-xwrth       Container created
+2026-11-27T22:35:55Z   Started                 vllm-798f5f4d7-xwrth       Container started
+2026-11-27T22:42:50Z   Pulled                  vllm-798f5f4d7-xwrth       Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:42:50Z   Created                 vllm-798f5f4d7-xwrth       Container created
+2026-11-27T22:42:50Z   Started                 vllm-798f5f4d7-xwrth       Container started
+2026-11-27T22:40:53Z   Unhealthy               vllm-798f5f4d7-xwrth       Startup probe failed: Get "http://10.42.0.18:8000/health": dial tcp 10.42.0.18:8000: connect: connection refused
+2026-11-27T22:42:40Z   BackOff                 vllm-798f5f4d7-xwrth       Back-off restarting failed container vllm in pod vllm-798f5f4d7-xwrth_llm-serving(64e122b8-7f43-4a40-97e6-0657e97d3913)
+2026-11-27T22:35:52Z   SuccessfulCreate        vllm-798f5f4d7             Created pod: vllm-798f5f4d7-xwrth
+2026-11-27T22:45:56Z   SuccessfulDelete        vllm-798f5f4d7             Deleted pod: vllm-798f5f4d7-xwrth
+<nil>                  Scheduled               vllm-85969f496c-x8qfr      Successfully assigned llm-serving/vllm-85969f496c-x8qfr to destroyer
+2026-11-27T22:45:58Z   Pulled                  vllm-85969f496c-x8qfr      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:45:58Z   Created                 vllm-85969f496c-x8qfr      Container created
+2026-11-27T22:45:58Z   Started                 vllm-85969f496c-x8qfr      Container started
+2026-11-27T22:45:59Z   Pulled                  vllm-85969f496c-x8qfr      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T22:45:59Z   Created                 vllm-85969f496c-x8qfr      Container created
+2026-11-27T22:46:00Z   Started                 vllm-85969f496c-x8qfr      Container started
+2026-11-27T22:46:27Z   Unhealthy               vllm-85969f496c-x8qfr      Startup probe failed: Get "http://10.42.0.20:8000/health": dial tcp 10.42.0.20:8000: connect: connection refused
+2026-11-27T22:48:38Z   Unhealthy               vllm-85969f496c-x8qfr      Readiness probe failed: Get "http://10.42.0.20:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026-11-27T23:03:15Z   Killing                 vllm-85969f496c-x8qfr      Stopping container vllm
+2026-11-27T22:45:57Z   SuccessfulCreate        vllm-85969f496c            Created pod: vllm-85969f496c-x8qfr
+2026-11-27T23:03:15Z   SuccessfulDelete        vllm-85969f496c            Deleted pod: vllm-85969f496c-x8qfr
+2026-11-27T22:22:11Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-78cb9dfdb6 from 0 to 1
+2026-11-27T22:35:52Z   ScalingReplicaSet       vllm                       Scaled down replica set vllm-78cb9dfdb6 from 1 to 0
+2026-11-27T22:35:52Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-798f5f4d7 from 0 to 1
+2026-11-27T22:45:56Z   ScalingReplicaSet       vllm                       Scaled down replica set vllm-798f5f4d7 from 1 to 0
+2026-11-27T22:45:57Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-85969f496c from 0 to 1
+2026-11-27T23:03:15Z   ScalingReplicaSet       vllm                       Scaled down replica set vllm-85969f496c from 1 to 0
+2026-11-27T23:03:30Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-6ccf58b8cc from 0 to 1
+2026-11-27T23:05:45Z   ScalingReplicaSet       vllm                       Scaled down replica set vllm-6ccf58b8cc from 1 to 0
+2026-11-27T23:05:59Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-6fdf74445b from 0 to 1
+2026-11-27T23:07:45Z   ScalingReplicaSet       vllm                       Scaled down replica set vllm-6fdf74445b from 1 to 0
+2026-11-27T23:08:01Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-65f6fb6cd8 from 0 to 1
+<nil>                  KEDAScalersStarted      vllm                       Scaler prometheus is built
+<nil>                  KEDAScalersStarted      vllm                       Started scalers watch
+<nil>                  ScaledObjectReady       vllm                       ScaledObject is ready for scaling
+<nil>                  ScaledObjectReady       vllm                       ScaledObject is ready for scaling
+2026-11-27T23:12:00Z   SuccessfulRescale       keda-hpa-vllm              New size: 2; reason: external metric s0-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: vllm,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+2026-11-27T23:12:00Z   ScalingReplicaSet       vllm                       Scaled up replica set vllm-65f6fb6cd8 from 1 to 2
+2026-11-27T23:12:00Z   SuccessfulCreate        vllm-65f6fb6cd8            Created pod: vllm-65f6fb6cd8-ljzjq
+<nil>                  Scheduled               vllm-65f6fb6cd8-ljzjq      Successfully assigned llm-serving/vllm-65f6fb6cd8-ljzjq to destroyer
+2026-11-27T23:12:02Z   Pulled                  vllm-65f6fb6cd8-ljzjq      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:12:02Z   Created                 vllm-65f6fb6cd8-ljzjq      Container created
+2026-11-27T23:12:02Z   Started                 vllm-65f6fb6cd8-ljzjq      Container started
+2026-11-27T23:12:03Z   Pulled                  vllm-65f6fb6cd8-ljzjq      Container image "vllm/vllm-openai:v0.34.0" already present on machine and can be accessed by the pod
+2026-11-27T23:12:03Z   Created                 vllm-65f6fb6cd8-ljzjq      Container created
+2026-11-27T23:12:04Z   Started                 vllm-65f6fb6cd8-ljzjq      Container started
+2026-11-27T23:12:11Z   Unhealthy               vllm-65f6fb6cd8-ljzjq      Startup probe failed: Get "http://10.42.0.40:8000/health": dial tcp 10.42.0.40:8000: connect: connection refused
+2026-11-27T23:12:21Z   Unhealthy               vllm-65f6fb6cd8-ljzjq      Startup probe failed: Get "http://10.42.0.40:8000/health": dial tcp 10.42.0.40:8000: connect: connection refused
+2026-11-27T23:12:31Z   Unhealthy               vllm-65f6fb6cd8-ljzjq      Startup probe failed: Get "http://10.42.0.40:8000/health": dial tcp 10.42.0.40:8000: connect: connection refused
+2026-11-27T23:12:41Z   Unhealthy               vllm-65f6fb6cd8-ljzjq      Startup probe failed: Get "http://10.42.0.40:8000/health": dial tcp 10.42.0.40:8000: connect: connection refused
+2026-11-27T23:12:51Z   Unhealthy               vllm-65f6fb6cd8-ljzjq      Startup probe failed: Get "http://10.42.0.40:8000/health": dial tcp 10.42.0.40:8000: connect: connection refused
+2026-11-27T23:16:31Z   SuccessfulRescale       keda-hpa-vllm              New size: 1; reason: All metrics below target
+2026-11-27T23:16:31Z   ScalingReplicaSet       vllm                       Scaled down replica set vllm-65f6fb6cd8 from 2 to 1
+2026-11-27T23:16:31Z   SuccessfulDelete        vllm-65f6fb6cd8            Deleted pod: vllm-65f6fb6cd8-ljzjq
+2026-11-27T23:16:31Z   Killing                 vllm-65f6fb6cd8-ljzjq      Stopping container vllm

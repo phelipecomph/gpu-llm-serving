@@ -22,4 +22,10 @@ helm upgrade -i kps prometheus-community/kube-prometheus-stack --version 94.2.0 
   -f deploy/helm/kube-prometheus-stack.values.yaml --wait --timeout 10m
 kubectl apply -k deploy/k8s/monitoring
 
+# Autoscaling on serving metrics.
+helm repo add kedacore https://kedacore.github.io/charts >/dev/null 2>&1 || true
+helm repo update kedacore >/dev/null
+helm upgrade -i keda kedacore/keda --version 2.21.1 -n keda --create-namespace \
+  -f deploy/helm/keda.values.yaml --wait
+
 echo "allocatable GPUs on $NODE: $(kubectl get node "$NODE" -o jsonpath='{.status.allocatable.nvidia\.com/gpu}')"

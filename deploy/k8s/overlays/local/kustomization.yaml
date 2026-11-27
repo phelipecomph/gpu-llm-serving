@@ -2,6 +2,7 @@
 # StorageClass for the model cache PVC.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: llm-serving
 resources:
   - ../../base
 patches:

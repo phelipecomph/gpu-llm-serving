@@ -47,9 +47,10 @@ smoke: ## One chat completion through the gateway
 status:
 	$(KUBECTL) -n $(NS) get pods,svc,pvc -o wide
 
-validate: ## Schema-validate all rendered manifests (no cluster needed)
-	@for o in deploy/k8s/overlays/*; do echo "== $$o"; kubectl kustomize $$o | kubeconform -strict -summary -; done
-	@echo "== monitoring (CRDs skipped)"; kubectl kustomize deploy/k8s/monitoring | kubeconform -strict -summary -ignore-missing-schemas -
+CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+validate: ## Schema-validate every overlay incl. CRDs (KEDA, ServiceMonitor); no cluster needed
+	@for o in deploy/k8s/overlays/* deploy/k8s/monitoring; do echo "== $$o"; \
+	  kubectl kustomize $$o | kubeconform -strict -summary -schema-location default -schema-location '$(CRD_SCHEMAS)' - || exit 1; done
 
 down:
 	$(KUBECTL) delete -k $(OVERLAY) --ignore-not-found

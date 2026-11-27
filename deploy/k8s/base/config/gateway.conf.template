@@ -1,0 +1,55 @@
+# "Bearer <key>" strings are longer than the default 64-byte bucket.
+map_hash_bucket_size 128;
+
+map $http_authorization $api_key_ok {
+  default 0;
+  "Bearer ${GATEWAY_API_KEY}" 1;
+}
+
+# Keyed on the API key, not client IP: load tests come from one IP.
+limit_req_zone $http_authorization zone=per_key:10m rate=${GATEWAY_RATE_LIMIT};
+limit_req_status 429;
+
+# Balance across vLLM *pods*, not a ClusterIP: with keepalive, a ClusterIP
+# pins pooled connections to whichever pod existed first, so a freshly
+# scaled replica would get no traffic. The headless Service is re-resolved
+# every 5 s and least_conn suits long, uneven LLM requests.
+resolver kube-dns.kube-system.svc.cluster.local valid=5s ipv6=off;
+upstream vllm {
+  zone vllm_upstream 64k;
+  least_conn;
+  server vllm-headless.llm-serving.svc.cluster.local:8000 resolve;
+  keepalive 64;
+}
+
+log_format json escape=json '{"ts":"$time_iso8601","status":$status,'
+  '"method":"$request_method","uri":"$uri","req_time":$request_time,'
+  '"upstream_time":"$upstream_response_time","bytes":$bytes_sent}';
+
+server {
+  listen 8080;
+  access_log /dev/stdout json;
+
+  location = /healthz { access_log off; return 200 "ok\n"; }
+
+  location /v1/ {
+    if ($api_key_ok = 0) { return 401 '{"error":"invalid api key"}\n'; }
+    limit_req zone=per_key burst=${GATEWAY_RATE_BURST} nodelay;
+
+    proxy_pass http://vllm;
+    # A pod that refuses the connection (restarting) is skipped, not surfaced.
+    proxy_next_upstream error timeout;
+    proxy_next_upstream_tries 2;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Authorization "";   # vLLM itself is not exposed
+    # Token streaming (SSE): never buffer.
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+    client_max_body_size 4m;
+  }
+
+  location / { return 404; }
+}

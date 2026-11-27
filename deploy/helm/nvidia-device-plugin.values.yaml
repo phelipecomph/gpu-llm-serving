@@ -1,2 +1,18 @@
 # nvdp/nvidia-device-plugin 0.20.2
 runtimeClassName: nvidia
+# Time-slicing: advertise the single physical GPU as 2 schedulable
+# `nvidia.com/gpu` units so two small vLLM replicas can share it.
+# No memory or fault isolation between them (unlike MIG): each vLLM must be
+# capped with gpu-memory-utilization so the sum fits in VRAM.
+config:
+  default: timeslice
+  map:
+    timeslice: |
+      version: v1
+      sharing:
+        timeSlicing:
+          renameByDefault: false
+          failRequestsGreaterThanOne: true
+          resources:
+            - name: nvidia.com/gpu
+              replicas: 2

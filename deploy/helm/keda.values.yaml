@@ -1,0 +1,6 @@
+# kedacore/keda 2.21.1 — defaults are fine for a single node.
+resources:
+  operator:
+    requests: {cpu: 50m, memory: 100Mi}
+  metricServer:
+    requests: {cpu: 50m, memory: 100Mi}
