@@ -1,0 +1,63 @@
+# DCGM exporter: GPU utilization, framebuffer memory, power, temperature,
+# with pod attribution through the kubelet pod-resources API.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: dcgm-exporter
+  labels: {app.kubernetes.io/name: dcgm-exporter}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: dcgm-exporter}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: dcgm-exporter}
+    spec:
+      runtimeClassName: nvidia
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: dcgm-exporter
+          image: nvcr.io/nvidia/k8s/dcgm-exporter:4.5.2-4.8.1-ubuntu22.04
+          env:
+            # See all GPUs *without* requesting nvidia.com/gpu (which would
+            # take the node's only GPU away from the inference pod).
+            - {name: NVIDIA_VISIBLE_DEVICES, value: all}
+            - {name: DCGM_EXPORTER_KUBERNETES, value: "true"}
+            - {name: DCGM_EXPORTER_LISTEN, value: ":9400"}
+          ports:
+            - {name: metrics, containerPort: 9400}
+          securityContext:
+            capabilities: {add: ["SYS_ADMIN"]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /health, port: metrics}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: pod-resources, mountPath: /var/lib/kubelet/pod-resources, readOnly: true}
+      volumes:
+        - name: pod-resources
+          hostPath: {path: /var/lib/kubelet/pod-resources}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dcgm-exporter
+  labels: {app.kubernetes.io/name: dcgm-exporter}
+spec:
+  selector: {app.kubernetes.io/name: dcgm-exporter}
+  ports:
+    - {name: metrics, port: 9400, targetPort: metrics}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dcgm-exporter
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: dcgm-exporter}
+  endpoints:
+    - {port: metrics, interval: 5s}

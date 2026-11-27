@@ -9,9 +9,16 @@ OVERLAY    ?= deploy/k8s/overlays/local
 -include .env
 export
 
-.PHONY: up secrets deploy prefetch wait status down smoke validate
+.PHONY: up bootstrap secrets deploy prefetch wait status down smoke validate dashboard
 
 up: secrets deploy prefetch wait smoke ## Full bring-up on the local k3s cluster
+
+bootstrap: ## Cluster add-ons: GPU device plugin, Prometheus/Grafana, DCGM exporter
+	KUBECONFIG=$(KUBECONFIG) scripts/cluster/bootstrap.sh
+
+dashboard: ## Regenerate the Grafana dashboard JSON
+	python3 scripts/dashboards/gen_dashboard.py
+	$(KUBECTL) apply -k deploy/k8s/monitoring
 
 secrets: ## Create/refresh secrets from .env (never committed)
 	@test -f .env || { echo "copy .env.example to .env first"; exit 1; }
@@ -42,6 +49,7 @@ status:
 
 validate: ## Schema-validate all rendered manifests (no cluster needed)
 	@for o in deploy/k8s/overlays/*; do echo "== $$o"; kubectl kustomize $$o | kubeconform -strict -summary -; done
+	@echo "== monitoring (CRDs skipped)"; kubectl kustomize deploy/k8s/monitoring | kubeconform -strict -summary -ignore-missing-schemas -
 
 down:
 	$(KUBECTL) delete -k $(OVERLAY) --ignore-not-found

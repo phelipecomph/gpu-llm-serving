@@ -1,0 +1,46 @@
+# prometheus-community/kube-prometheus-stack — lean single-node profile.
+alertmanager:
+  enabled: false
+prometheus:
+  # NodePort, not ServiceLB: the Prometheus Service also exposes 8080
+  # (config-reloader), which is taken on this host.
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    scrapeInterval: 5s          # serving metrics move fast; 5 s resolves load-test steps
+    evaluationInterval: 15s
+    retention: 7d
+    # Pick up ServiceMonitors/PodMonitors from any namespace, not only Helm-labeled ones.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {memory: 2Gi}
+grafana:
+  service:
+    type: LoadBalancer
+    port: 3000
+  adminPassword: admin           # local only; override via secret in any shared env
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  grafana.ini:
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+prometheus-node-exporter:
+  # WSL2's / is not a shared mount: rslave host-root mount fails to start.
+  hostRootFsMount:
+    enabled: false

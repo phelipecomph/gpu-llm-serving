@@ -14,4 +14,12 @@ helm upgrade -i nvdp nvdp/nvidia-device-plugin --version 0.20.2 \
   -n nvidia-device-plugin --create-namespace \
   -f deploy/helm/nvidia-device-plugin.values.yaml --wait
 
+# Observability: Prometheus + Grafana, DCGM exporter, ServiceMonitors, dashboard.
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+helm repo update prometheus-community >/dev/null
+helm upgrade -i kps prometheus-community/kube-prometheus-stack --version 94.2.0 \
+  -n monitoring --create-namespace \
+  -f deploy/helm/kube-prometheus-stack.values.yaml --wait --timeout 10m
+kubectl apply -k deploy/k8s/monitoring
+
 echo "allocatable GPUs on $NODE: $(kubectl get node "$NODE" -o jsonpath='{.status.allocatable.nvidia\.com/gpu}')"
