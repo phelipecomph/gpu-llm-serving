@@ -28,7 +28,9 @@ invoice image ──OCR──▶ words + boxes ──preprocess──▶ text �
   (glued words like `9879ElizabethCommon`, `Rl` for `RI`).
 - **Preprocessing** (`app/src/doc_extractor/preprocess.py`): `raw` is a flat token stream in
   reading order; `layout` rebuilds visual lines from the word boxes and marks column gaps with
-  ` | ` so an item and its amounts stay on one line.
+  ` | ` so an item and its amounts stay on one line; `columns` additionally emits side-by-side
+  blocks (the Seller | Client header) column by column, because row-wise text interleaves the
+  two parties and the model mixes them up.
 - **Decoding**: with `GUIDED_DECODING=true` the request carries the JSON schema and vLLM
   constrains generation to it (structured outputs); otherwise JSON is parsed from free text.
 - **Validation**: pydantic schema; blank strings are normalized to null.
