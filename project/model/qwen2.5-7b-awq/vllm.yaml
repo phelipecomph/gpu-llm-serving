@@ -3,11 +3,13 @@
 # with CLI args (see infra/platform/components/env-*). See DECISIONS.md (D-006).
 model: Qwen/Qwen2.5-7B-Instruct-AWQ
 served-model-name: qwen2.5-7b-instruct
-# AWQ int4 weights (~5.6 GiB): the largest Qwen2.5 that fits next to the desktop. Marlin kernels are picked automatically on sm_86.
+# AWQ int4 weights (5.3 GiB loaded): the largest Qwen2.5 that fits next to the desktop.
+# 0.80 of VRAM leaves ~1.3 GiB of KV cache and needs the desktop under ~2 GiB of VRAM.
+# Marlin kernels are picked automatically on sm_86.
 quantization: awq_marlin
 # Fraction of TOTAL VRAM vLLM may take. The GPU also drives the Windows
 # desktop (1.5-3.5 GiB), so we leave headroom instead of the 0.9 default.
-gpu-memory-utilization: 0.72
+gpu-memory-utilization: 0.80
 # Product needs <= 4k context; shorter max length = more concurrent seqs in KV cache.
 max-model-len: 4096
 # Upper bound on concurrently scheduled sequences (batch size).

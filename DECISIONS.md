@@ -32,7 +32,7 @@ Format: decision, alternatives considered, why. Newest last.
 
 ## D-004 — Weight prefetch Job uses hostNetwork in the local overlay
 
-- **Decision:** the `model-prefetch` Job runs with `hostNetwork: true` in `overlays/local` only.
+- **Decision:** the `model-prefetch` Job runs with `hostNetwork: true` in the `env-local` component only.
 - **Alternatives:** debug host NAT (iptables/nftables + WSL mirrored networking + Tailscale/ZeroTier
   rules, needs root); pre-seed the PVC by copying from the host cache.
 - **Why:** on this host, NAT-forwarded egress is dropped for both k3s pods *and* Docker bridge
@@ -50,7 +50,7 @@ Format: decision, alternatives considered, why. Newest last.
   (same pod spec, cache on PVC). Baking weights into images is an option for large fleets but makes
   images huge and couples model and engine versions.
 
-## D-006 — vLLM serving flags (in `deploy/k8s/base/vllm-config.yaml`)
+## D-006 — vLLM serving flags (in `project/model/*/vllm.yaml`)
 
 | Flag | Value | Why |
 |---|---|---|
@@ -96,7 +96,7 @@ Format: decision, alternatives considered, why. Newest last.
 
 ## D-011 — Configs via kustomize `configMapGenerator`
 
-- vLLM and nginx configs live as plain files (`deploy/k8s/base/config/`) and are turned into
+- vLLM and nginx configs live as plain files (`infra/platform/base/config/`, `project/model/*/vllm.yaml`) and are turned into
   hash-suffixed ConfigMaps, so any config change rolls the pods that use it. Found the hard way: an
   in-place ConfigMap edit left the gateway on a stale config.
 
@@ -120,10 +120,10 @@ Format: decision, alternatives considered, why. Newest last.
   1 pod / 60 s (a new replica costs ~60 s even with a warm compile cache).
 - **Single-GPU honesty:** NVIDIA device-plugin time-slicing advertises the GPU as 2 units. Two
   replicas share the same SMs and memory bandwidth: they relieve queueing but add no capacity.
-  Measured (results/phase3-autoscale): TTFT p95 2.4 s → 0.4 s after scale-out, output throughput
+  Measured (experiments/serving/results/autoscale-timeslice): TTFT p95 2.4 s → 0.4 s after scale-out, output throughput
   ~2.9k → ~2.5k tok/s (GPU was already at 99%). On one GPU, a bigger `max-num-seqs` on one replica is
   the better use of the hardware. The same ScaledObject drives real capacity on a node pool
-  (`overlays/cloud-gpu-pool`: 2..8 replicas, one GPU each, cluster autoscaler adds nodes).
+  (`env-cloud-gpu-pool` + `autoscaling` components: 2..8 replicas, one GPU each, cluster autoscaler adds nodes).
 - The autoscale demo uses Qwen2.5-1.5B-AWQ at `gpu-memory-utilization 0.28` per replica so that two
   replicas plus the Windows desktop fit in 10 GiB.
 
@@ -135,3 +135,77 @@ Format: decision, alternatives considered, why. Newest last.
 - **Alternatives:** GuideLLM, Locust. vLLM's client reports TTFT/TPOT/ITL/E2E percentiles per run
   and saves per-request JSON, which is what the analysis needs; Locust would need custom streaming
   instrumentation.
+
+## D-015 — Repository organized by domain; model and pipeline as Kustomize Components
+
+- **Decision:** four top-level domains: `infra/` (brings the platform up, model-agnostic),
+  `observability/`, `project/` (the product: model choice, app, data, evaluation) and
+  `experiments/`. The vLLM platform takes its model from two ConfigMaps (`vllm-config`,
+  `model-spec`) that a `project/model/<name>` Component generates; pipeline knobs come from a
+  `project/pipeline/<name>` Component; environments are `infra/platform/components/env-*`.
+- **Why:** an experiment becomes a *composition* (platform + app + model + pipeline + env), so
+  variants differ by exactly the components that change, and production is just one more
+  composition (`project/deploy/overlays/local`). Infra changes never touch the project and
+  vice versa.
+
+## D-016 — Project dataset: invoices with real OCR (CORD dropped)
+
+- **Decision:** `katanaml-org/invoices-donut-data-v1` (MIT, 501 rendered invoices with labels),
+  OCR'd once with RapidOCR (ONNX, CPU) at half resolution and cached.
+- **Alternatives:** CORD-v2 receipts (first choice), SROIE.
+- **Why:** the scoring scheme needs three field kinds: exact (codes, amounts), entities (names,
+  addresses) and free text (descriptions). CORD has no store/entity fields (removed for privacy)
+  and no free text. The invoices set has all three, and running real OCR keeps realistic errors
+  (glued words, I/l and S/5 confusions). Half resolution cut OCR time several-fold with the same
+  text quality. 16 documents with malformed labels are excluded (485 evaluated).
+- Label noise remains in a few kept documents (e.g. IBANs with duplicated digits); it caps EMS
+  for every variant equally and is called out in the reports.
+
+## D-017 — Quality scores by field kind: EMS / ESS / SSS → DES
+
+- **EMS** (exact match: codes, dates, amounts, VAT, quantities), **ESS** (normalized Levenshtein:
+  names, addresses), **SSS** (cosine of `bge-small-en-v1.5` embeddings: item descriptions),
+  **DES** = 0.60·EMS + 0.25·ESS + 0.15·SSS.
+- **Why:** each field kind fails differently. A wrong digit makes an amount useless (binary),
+  an OCR slip in a company name is still usable (graded), a re-wrapped description keeps its
+  meaning (semantic). Exact fields carry money and matching, so they dominate the consolidated
+  score. Whitespace is ignored in EMS because OCR spacing carries no meaning in amounts.
+- Embeddings run on CPU (fastembed/ONNX) so evaluation never competes with serving for the GPU.
+
+## D-018 — Compact guided JSON (`disable_any_whitespace`)
+
+- **Finding:** with schema-guided decoding the grammar allowed free whitespace and the model
+  produced pretty-printed JSON: ~40% more output tokens, and invoices with many items hit the
+  token limit (`finish_reason=length`, 8-36 truncated documents per run).
+- **Decision:** `structured-outputs-config: {backend: xgrammar, disable_any_whitespace: true}` in
+  every model config, `max_tokens` 2048, and the app reports `truncated` separately from
+  `invalid_json` (online metric).
+
+## D-019 — `columns` preprocessing in production (decided by experiment 03)
+
+- The `layout` text interleaves the side-by-side Seller | Client block, and the model swapped
+  parties. `columns` emits aligned two-segment runs column by column (tables stay row-wise).
+  Experiment 03 measured it at equal throughput with a large entity-score gain, so it became the
+  production pipeline and the fixed pipeline of experiments 01 and 02.
+
+## D-020 — Experiment results through the Pushgateway; runs annotated in Grafana
+
+- Batch evaluation output is pushed as `experiment_result{experiment,variant,metric}` and every
+  run window is a Grafana annotation. Quality and system metrics then sit on one timeline and one
+  dashboard. The Pushgateway is the standard sink for job results; live services are scraped.
+
+## D-021 — Local registry and immutable image tags
+
+- The app image goes to a `registry:2` on `localhost:5000`, which k3s' containerd pulls over plain
+  HTTP without extra config. Each app change gets a new tag: a reused tag with
+  `imagePullPolicy: IfNotPresent` silently kept the old image on the node (seen once).
+
+## D-022 — Terraform for the cloud path, host script for bare metal
+
+- `infra/terraform/aws-eks`: VPC, EKS, a `system` node group and a `gpu-l4` (g6.xlarge) managed node
+  group on the NVIDIA AL2023 AMI (driver and toolkit preinstalled), EFS + `shared-rwx`
+  StorageClass for the weight cache, a `nvidia` RuntimeClass, cluster-autoscaler IAM. Cluster
+  objects and Helm add-ons are opt-in variables so `plan` needs no cluster access. Validated
+  (`fmt`, `validate`), not applied.
+- Bare metal uses `infra/host/setup-gpu-host.sh` (toolkit + k3s); for a fleet it would become an
+  Ansible role or a baked image.

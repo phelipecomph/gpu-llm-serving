@@ -247,6 +247,9 @@ def report(exp_dir: Path, spec: dict):
                     fontsize=8)
         for k, mk in (("EMS", "s"), ("ESS", "^"), ("SSS", "D")):
             ax.scatter(r["docs_per_s"], r[k], s=18, marker=mk, color=colors[i % len(colors)], alpha=0.45)
+    # Axes from zero: run-to-run throughput noise is ~5-10%, zoomed axes would exaggerate it.
+    ax.set_xlim(0, max(r["docs_per_s"] for r in rows) * 1.25)
+    ax.set_ylim(0, 1)
     ax.set(xlabel="throughput (documents/s, same concurrency)", ylabel="score",
            title=f"{spec['name']}: throughput vs quality  (● DES  ■ EMS  ▲ ESS  ◆ SSS)")
     ax.grid(alpha=0.3)

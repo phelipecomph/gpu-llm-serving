@@ -2,7 +2,7 @@
 # Serving benchmark suite (capacity/tuning, generic ShareGPT traffic, raw
 # OpenAI API): each step deploys one variant from experiments/serving/variants,
 # waits until the gateway serves the expected model, then runs its benchmarks.
-#   experiments/serving/bench/suite.sh [step...]   (steps: sweep prefix mns quant gsm8k resilience)
+#   experiments/serving/bench/suite.sh [step...]   (steps: sweep prefix prefix_rag mns quant gsm8k resilience)
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
@@ -40,6 +40,19 @@ step_prefix() {
   $B $R/tuning-prefix-cache off.json "${PREFIX[@]}" --label prefix-cache-off | grep -E "Output token|P95 TTFT|Median TTFT"
 }
 
+# Prefill-heavy variant (RAG-like: long shared context, short answers), where
+# prefix caching should matter; the chat-like workload above is decode-bound.
+PREFIX_RAG=(--dataset-name prefix_repetition --prefix-repetition-prefix-len 3072 --prefix-repetition-suffix-len 128
+            --prefix-repetition-num-prefixes 4 --prefix-repetition-output-len 32 --num-prompts 512 --max-concurrency 16
+            --num-warmups 4 --seed 42)
+
+step_prefix_rag() {
+  deploy $V/baseline qwen2.5-3b-instruct $R/tuning-prefix-cache
+  $B $R/tuning-prefix-cache rag_on.json "${PREFIX_RAG[@]}" --label prefix-rag-on | grep -E "Output token|P95 TTFT|Median TTFT" || echo "WARN: bench step failed"
+  deploy $V/no-prefix-cache qwen2.5-3b-instruct $R/tuning-prefix-cache
+  $B $R/tuning-prefix-cache rag_off.json "${PREFIX_RAG[@]}" --label prefix-rag-off | grep -E "Output token|P95 TTFT|Median TTFT" || echo "WARN: bench step failed"
+}
+
 step_mns() {
   local d=$R/tuning-max-num-seqs
   deploy $V/max-num-seqs-128 qwen2.5-3b-instruct $d
@@ -74,6 +87,6 @@ step_resilience() {
   experiments/serving/bench/resilience.py --kill-mode force --out $R/resilience/force
 }
 
-STEPS=("${@:-sweep prefix mns quant gsm8k resilience}")
+STEPS=("${@:-sweep prefix prefix_rag mns quant gsm8k resilience}")
 for s in ${STEPS[@]}; do echo "##### step $s $(date +%T)"; step_$s; done
 echo "##### done $(date +%T)"

@@ -19,5 +19,5 @@ variants:
   description: Qwen2.5-3B-Instruct, AWQ int4 (production)
   kustomize: variants/qwen2.5-3b-awq
 - name: qwen2.5-7b-awq
-  description: 'Qwen2.5-7B-Instruct, AWQ int4 (VRAM-limited: 0.72 util, 16 seqs)'
+  description: 'Qwen2.5-7B-Instruct, AWQ int4 (VRAM-limited: 0.80 util, 16 seqs)'
   kustomize: variants/qwen2.5-7b-awq

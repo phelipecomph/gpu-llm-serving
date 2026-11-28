@@ -111,9 +111,19 @@ if (pc / "on.json").exists() and (pc / "off.json").exists():
            "Workload: `prefix_repetition` — 8 tenants, each with its own 1024-token system prompt, "
            "256-token unique suffix, 128 output tokens, 512 prompts, concurrency 32.", ""]
     md += table([row(off, {"prefix caching": "off"}), row(on, {"prefix caching": "on"})])
-    md += [f"Prefix caching: TTFT p50 {off['p50_ttft_ms']:.0f} → {on['p50_ttft_ms']:.0f} ms, "
-           f"output throughput {off['output_throughput']:.0f} → {on['output_throughput']:.0f} tok/s.",
-           "", "![prefix cache](../../../docs/charts/prefix_cache.png)", ""]
+    md += [f"Chat-like workload: TTFT p50 {off['p50_ttft_ms']:.0f} → {on['p50_ttft_ms']:.0f} ms, "
+           f"output throughput {off['output_throughput']:.0f} → {on['output_throughput']:.0f} tok/s. "
+           "The cache *was* hit (Prometheus: ~75% of prompt tokens served from cache), but this workload is "
+           "decode-bound at this model size (1.3k-token prompts, 128-token answers, 32 concurrent), so "
+           "skipping prefill does not move the bottleneck.", ""]
+    if (pc / "rag_on.json").exists() and (pc / "rag_off.json").exists():
+        ron, roff = load(pc / "rag_on.json"), load(pc / "rag_off.json")
+        md += ["Prefill-heavy workload (RAG-like): 4 shared 3072-token contexts, 128-token questions, "
+               "32-token answers, concurrency 16:", ""]
+        md += table([row(roff, {"prefix caching": "off"}), row(ron, {"prefix caching": "on"})])
+        md += [f"Here prefill dominates: TTFT p50 {roff['p50_ttft_ms']:.0f} → {ron['p50_ttft_ms']:.0f} ms, "
+               f"requests/s {roff['request_throughput']:.2f} → {ron['request_throughput']:.2f}.", ""]
+    md += ["![prefix cache](../../../docs/charts/prefix_cache.png)", ""]
 
 # ---------------------------------------------------------------- tuning: max-num-seqs
 mn = RES / "tuning-max-num-seqs"
