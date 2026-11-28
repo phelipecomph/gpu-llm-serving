@@ -1,6 +1,6 @@
 [project]
 name = "doc-extractor"
-version = "0.2.0"
+version = "0.3.0"
 description = "Document field extraction service: OCR words -> layout-aware text -> LLM (vLLM) -> validated JSON"
 requires-python = ">=3.12"
 dependencies = [

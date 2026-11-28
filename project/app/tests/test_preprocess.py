@@ -1,4 +1,4 @@
-from doc_extractor.preprocess import layout, raw
+from doc_extractor.preprocess import columns, layout, raw
 from doc_extractor.schema import Word
 
 
@@ -31,3 +31,38 @@ def test_raw_is_a_flat_stream():
 
 def test_layout_empty():
     assert layout([]) == ""
+
+
+# A Seller | Client block (two aligned columns) under a lone title line.
+BLOCK = [
+    w("INVOICE", 20, 10, 120, 28),
+    w("Seller:", 20, 100, 80, 118),
+    w("Client:", 400, 100, 460, 118),
+    w("ACME", 20, 130, 70, 148),
+    w("Globex", 400, 130, 460, 148),
+    w("Springfield", 20, 160, 120, 178),
+    w("Shelbyville", 400, 160, 500, 178),
+]
+
+
+def test_columns_unweaves_two_column_blocks():
+    assert layout(BLOCK).splitlines()[1:] == [
+        "Seller: | Client:",
+        "ACME | Globex",
+        "Springfield | Shelbyville",
+    ]
+    assert columns(BLOCK) == "INVOICE\nSeller:\nACME\nSpringfield\n\nClient:\nGlobex\nShelbyville"
+
+
+TABLE = [
+    w("Desc", 20, 100, 80, 118),
+    w("Qty", 300, 100, 340, 118),
+    w("Price", 500, 100, 560, 118),
+    w("Chair", 20, 130, 80, 148),
+    w("2,00", 300, 130, 340, 148),
+    w("9,50", 500, 130, 560, 148),
+]
+
+
+def test_columns_keeps_tables_row_wise():
+    assert columns(TABLE) == layout(TABLE) == "Desc | Qty | Price\nChair | 2,00 | 9,50"

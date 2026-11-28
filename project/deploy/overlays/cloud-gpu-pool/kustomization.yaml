@@ -13,4 +13,4 @@ components:
 images:
   - name: localhost:5000/doc-extractor
     newName: REGISTRY/doc-extractor   # e.g. <account>.dkr.ecr.<region>.amazonaws.com
-    newTag: 0.2.0
+    newTag: 0.3.0

@@ -1,7 +1,7 @@
 name: 03-preprocessing
 question: How much does layout-aware preprocessing of OCR output improve extraction, and what does it cost?
-changes: 'Only preprocessing: flat OCR token stream vs rebuilt visual lines with column-gap markers. Model 3B AWQ,
-  guided JSON.'
+changes: 'Only preprocessing: flat OCR token stream vs rebuilt visual lines vs lines with side-by-side blocks (Seller
+  | Client) un-interleaved. Model 3B AWQ, guided JSON.'
 eval:
   split: all
   concurrency: 16
@@ -10,5 +10,8 @@ variants:
   description: Flat OCR token stream in reading order
   kustomize: variants/raw
 - name: layout
-  description: Rebuilt lines + ' | ' column gaps (production)
+  description: Rebuilt lines + ' | ' column gaps
   kustomize: variants/layout
+- name: columns
+  description: Rebuilt lines, two-column blocks emitted column by column
+  kustomize: variants/columns
