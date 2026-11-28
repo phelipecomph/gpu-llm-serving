@@ -1,0 +1,10 @@
+# Serving benchmark variant: max-num-seqs 128 (A/B vs 64)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../infra/platform/base
+components:
+  - ../../../../infra/platform/components/env-local
+  - ../../../../project/model/qwen2.5-3b-awq
+  - override

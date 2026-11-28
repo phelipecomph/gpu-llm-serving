@@ -1,0 +1,18 @@
+name: 02-serving-parallelism
+question: With the model fixed, how do batching and replica parallelism move throughput, and does quality stay put?
+changes: 'Only serving: max-num-seqs 8 vs 64 on one replica, and 2 replicas time-sharing the GPU. Model Qwen2.5-1.5B
+  AWQ, pipeline fixed. Tensor parallelism needs >1 GPU (see README: cloud overlay).'
+eval:
+  split: all
+  concurrency: 32
+variants:
+- name: batch-8
+  description: 1 replica, max-num-seqs 8 (small batches)
+  kustomize: variants/batch-8
+- name: batch-64
+  description: 1 replica, max-num-seqs 64 (default)
+  kustomize: variants/batch-64
+- name: replicas-2-timesliced
+  description: 2 replicas time-sharing the GPU (0.28 VRAM each, 32 seqs each)
+  kustomize: variants/replicas-2-timesliced
+  gpu_sharing: timeslice

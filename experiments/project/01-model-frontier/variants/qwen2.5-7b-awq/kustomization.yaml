@@ -1,0 +1,11 @@
+# 01-model-frontier / qwen2.5-7b-awq: Qwen2.5-7B-Instruct, AWQ int4 (VRAM-limited: 0.72 util, 16 seqs)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../../infra/platform/base
+  - ../../../../../project/deploy/base
+components:
+  - ../../../../../infra/platform/components/env-local
+  - ../../../../../project/model/qwen2.5-7b-awq
+  - ../../../../../project/pipeline/layout-guided

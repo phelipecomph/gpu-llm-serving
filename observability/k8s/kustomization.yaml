@@ -1,0 +1,22 @@
+# In-cluster observability objects (Prometheus/Grafana/Pushgateway themselves
+# are Helm releases, see ../helm). Grafana loads every ConfigMap labeled
+# grafana_dashboard=1.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - dcgm-exporter.yaml
+  - vllm-servicemonitor.yaml
+configMapGenerator:
+  - name: grafana-dashboard-vllm
+    files:
+      - dashboards/vllm-serving.json
+    options:
+      disableNameSuffixHash: true
+      labels: {grafana_dashboard: "1"}
+  - name: grafana-dashboard-doc-extraction
+    files:
+      - dashboards/doc-extraction.json
+    options:
+      disableNameSuffixHash: true
+      labels: {grafana_dashboard: "1"}

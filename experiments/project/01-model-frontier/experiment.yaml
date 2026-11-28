@@ -1,0 +1,23 @@
+name: 01-model-frontier
+question: How does quality (DES and its parts) trade against throughput as the model gets smaller or is quantized?
+changes: 'Only the served model: Qwen2.5 0.5B FP16, 1.5B AWQ, 1.5B FP16, 3B AWQ (production), 7B AWQ. Pipeline fixed
+  (layout + guided JSON), same concurrency.'
+eval:
+  split: all
+  concurrency: 16
+variants:
+- name: qwen2.5-0.5b-fp16
+  description: Qwen2.5-0.5B-Instruct, FP16
+  kustomize: variants/qwen2.5-0.5b-fp16
+- name: qwen2.5-1.5b-awq
+  description: Qwen2.5-1.5B-Instruct, AWQ int4
+  kustomize: variants/qwen2.5-1.5b-awq
+- name: qwen2.5-1.5b-fp16
+  description: Qwen2.5-1.5B-Instruct, FP16
+  kustomize: variants/qwen2.5-1.5b-fp16
+- name: qwen2.5-3b-awq
+  description: Qwen2.5-3B-Instruct, AWQ int4 (production)
+  kustomize: variants/qwen2.5-3b-awq
+- name: qwen2.5-7b-awq
+  description: 'Qwen2.5-7B-Instruct, AWQ int4 (VRAM-limited: 0.72 util, 16 seqs)'
+  kustomize: variants/qwen2.5-7b-awq

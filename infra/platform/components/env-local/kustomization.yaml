@@ -1,0 +1,12 @@
+# Local single-GPU node (k3s on WSL2 / a workstation). k3s' local-path
+# StorageClass backs the model cache PVC.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  # On this host NAT-forwarded pod egress is dropped (WSL2 mirrored networking);
+  # in-cluster traffic is fine. Only the weight prefetch needs the internet, so
+  # it runs on the host network here. See DECISIONS.md (D-004).
+  - target: {kind: Job, name: model-prefetch}
+    patch: |
+      - {op: add, path: /spec/template/spec/hostNetwork, value: true}
+      - {op: add, path: /spec/template/spec/dnsPolicy, value: Default}

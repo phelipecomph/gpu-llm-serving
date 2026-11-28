@@ -1,0 +1,21 @@
+# vLLM serving config for this model, passed via `vllm serve --config`.
+# Sizing flags are tuned for the local 10 GB GPU; environments override them
+# with CLI args (see infra/platform/components/env-*). See DECISIONS.md (D-006).
+model: Qwen/Qwen2.5-7B-Instruct-AWQ
+served-model-name: qwen2.5-7b-instruct
+# AWQ int4 weights (~5.6 GiB): the largest Qwen2.5 that fits next to the desktop. Marlin kernels are picked automatically on sm_86.
+quantization: awq_marlin
+# Fraction of TOTAL VRAM vLLM may take. The GPU also drives the Windows
+# desktop (1.5-3.5 GiB), so we leave headroom instead of the 0.9 default.
+gpu-memory-utilization: 0.72
+# Product needs <= 4k context; shorter max length = more concurrent seqs in KV cache.
+max-model-len: 4096
+# Upper bound on concurrently scheduled sequences (batch size).
+max-num-seqs: 16
+# Reuse KV blocks for shared prefixes (system prompts, few-shot templates).
+enable-prefix-caching: true
+# Drain: on SIGTERM wait up to N s for in-flight requests before exiting.
+shutdown-timeout: 30
+# Request-level logs off in steady state; metrics carry the signal.
+disable-log-requests: true
+port: 8000

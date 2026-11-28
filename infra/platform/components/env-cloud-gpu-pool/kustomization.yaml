@@ -1,0 +1,51 @@
+# Managed cloud GPU node pool (EKS/GKE; see infra/terraform/aws-eks): one GPU
+# per replica, KEDA scales 2..8 on queue depth and the cluster autoscaler adds
+# GPU nodes underneath. Use together with components/autoscaling.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - pdb.yaml
+patches:
+  - target: {kind: ScaledObject, name: vllm}
+    patch: |
+      - {op: replace, path: /spec/minReplicaCount, value: 2}
+      - {op: replace, path: /spec/maxReplicaCount, value: 8}
+  # Replicas on many nodes can't share a RWO volume: weights come from a
+  # ReadWriteMany volume (EFS / Filestore) populated once by the prefetch Job.
+  - target: {kind: PersistentVolumeClaim, name: model-cache}
+    patch: |
+      - {op: replace, path: /spec/accessModes, value: [ReadWriteMany]}
+      - {op: add, path: /spec/storageClassName, value: shared-rwx}
+  - target: {kind: Deployment, name: vllm}
+    patch: |
+      # Spare GPU capacity exists in a pool: zero-downtime rollouts.
+      - op: replace
+        path: /spec/strategy
+        value: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value: {node-pool: gpu-l4}
+      - op: add
+        path: /spec/template/spec/tolerations
+        value: [{key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}]
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector: {matchLabels: {app.kubernetes.io/name: vllm}}
+      # Dedicated 24 GB GPU, no desktop sharing it: CLI args override the
+      # model config's local sizing (bigger KV cache, batch and context).
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: ["--config", "/etc/vllm/config.yaml", "--gpu-memory-utilization", "0.90",
+                "--max-num-seqs", "128", "--max-model-len", "8192"]
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: "4", memory: 16Gi, nvidia.com/gpu: 1}
+          limits: {memory: 32Gi, nvidia.com/gpu: 1}
+  - target: {kind: Service, name: gateway}
+    patch: |
+      - {op: replace, path: /spec/type, value: ClusterIP}

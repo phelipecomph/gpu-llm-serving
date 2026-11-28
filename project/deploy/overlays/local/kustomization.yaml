@@ -1,0 +1,13 @@
+# The project on the local GPU node: platform + app + chosen model + pipeline.
+# The model and pipeline picked here are the "production" choice; experiments
+# (experiments/project/*) compose the same pieces differently.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../infra/platform/base
+  - ../../base
+components:
+  - ../../../../infra/platform/components/env-local
+  - ../../../model/qwen2.5-3b-awq
+  - ../../../pipeline/layout-guided

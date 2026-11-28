@@ -1,0 +1,28 @@
+# vLLM has no auth of its own: only the gateway, in-cluster applications that
+# opt in with the label `llm-serving/client: "true"`, Prometheus (/metrics) and
+# the load generator may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vllm-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: vllm
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: loadgen
+        - podSelector:
+            matchLabels:
+              llm-serving/client: "true"
+      ports:
+        - {port: 8000, protocol: TCP}

@@ -1,0 +1,11 @@
+# Serving benchmark variant: KEDA 1<->2 replicas on a time-sliced GPU (needs node label nvidia.com/device-plugin.config=timeslice)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../infra/platform/base
+components:
+  - ../../../../infra/platform/components/env-local
+  - ../../../../project/model/qwen2.5-1.5b-awq
+  - ../../../../infra/platform/components/autoscaling
+  - override

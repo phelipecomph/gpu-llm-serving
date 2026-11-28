@@ -1,0 +1,16 @@
+# The project on a managed cloud GPU node pool (infra/terraform/aws-eks).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../infra/platform/base
+  - ../../base
+components:
+  - ../../../../infra/platform/components/autoscaling
+  - ../../../../infra/platform/components/env-cloud-gpu-pool
+  - ../../../model/qwen2.5-3b-awq
+  - ../../../pipeline/layout-guided
+images:
+  - name: localhost:5000/doc-extractor
+    newName: REGISTRY/doc-extractor   # e.g. <account>.dkr.ecr.<region>.amazonaws.com
+    newTag: 0.1.0

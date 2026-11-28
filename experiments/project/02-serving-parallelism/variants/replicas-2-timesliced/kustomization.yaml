@@ -1,0 +1,12 @@
+# 02-serving-parallelism / replicas-2-timesliced: 2 replicas time-sharing the GPU (0.28 VRAM each, 32 seqs each)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../../infra/platform/base
+  - ../../../../../project/deploy/base
+components:
+  - ../../../../../infra/platform/components/env-local
+  - ../../../../../project/model/qwen2.5-1.5b-awq
+  - ../../../../../project/pipeline/layout-guided
+  - override

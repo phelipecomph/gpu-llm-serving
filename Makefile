@@ -1,27 +1,62 @@
-# Always target the local k3s cluster explicitly: never rely on the
-# current kubectl context (it may point at a real cluster).
+# Four domains, one entry point:
+#   infra/          platform: host, cluster add-ons, generic vLLM serving, terraform
+#   observability/  Prometheus, Grafana, DCGM, Pushgateway, dashboards
+#   project/        the product: model choice, extraction app, data, evaluation
+#   experiments/    project experiments (quality vs throughput) + serving benchmarks
+#
+# Always targets the local k3s cluster explicitly: never the current kubectl
+# context (it may point at a real cluster).
 KUBECONFIG ?= /etc/rancher/k3s/k3s.yaml
+export KUBECONFIG
 KUBECTL    := kubectl --kubeconfig $(KUBECONFIG)
-HELM       := helm --kubeconfig $(KUBECONFIG)
 NS         := llm-serving
-OVERLAY    ?= deploy/k8s/overlays/local
+OVERLAY    ?= project/deploy/overlays/local
+APP_IMAGE  := localhost:5000/doc-extractor:0.1.0
+EXP        ?= experiments/project/01-model-frontier
+CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
 -include .env
 export
 
-.PHONY: up bootstrap secrets deploy prefetch wait status down smoke validate dashboard \
-        autoscale-demo exclusive bench-sweep bench-resilience charts
+.DEFAULT_GOAL := help
+.PHONY: help up infra-host infra-cluster observability project-data project-build project-test \
+        secrets project-deploy wait smoke status experiment experiments serving-bench charts \
+        validate tf-validate down
 
-up: secrets deploy prefetch wait smoke ## Full bring-up on the local k3s cluster
+help: ## List targets
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-16s %s\n",$$1,$$2}'
 
-bootstrap: ## Cluster add-ons: GPU device plugin, Prometheus/Grafana, DCGM exporter
-	KUBECONFIG=$(KUBECONFIG) scripts/cluster/bootstrap.sh
+up: infra-cluster observability project-build project-deploy smoke ## Everything after the host bootstrap
 
-dashboard: ## Regenerate the Grafana dashboard JSON
-	python3 scripts/dashboards/gen_dashboard.py
-	$(KUBECTL) apply -k deploy/k8s/monitoring
+# ---------------------------------------------------------------- infra
+infra-host: ## (root) NVIDIA Container Toolkit + k3s on a GPU host: sudo make infra-host
+	bash infra/host/setup-gpu-host.sh all
 
-secrets: ## Create/refresh secrets from .env (never committed)
+infra-cluster: ## GPU device plugin, KEDA, local registry
+	infra/cluster/bootstrap.sh
+
+tf-validate: ## terraform fmt + validate for the AWS EKS GPU stack (no credentials needed)
+	cd infra/terraform/aws-eks && terraform fmt -check -recursive && terraform init -backend=false -input=false >/dev/null && terraform validate
+
+# ---------------------------------------------------------------- observability
+observability: ## Prometheus/Grafana, Pushgateway, DCGM exporter, dashboards
+	observability/install.sh
+
+# ---------------------------------------------------------------- project
+project-data: ## Download invoices + run OCR once (cached in data/)
+	uvx --from 'huggingface_hub[cli]' hf download katanaml-org/invoices-donut-data-v1 --repo-type dataset --local-dir data/invoices
+	project/data/prepare_invoices.py
+
+project-test: ## Unit tests: app (local + inside the Docker image) and scoring
+	cd project/app && uv run ruff check . && uv run pytest -q
+	docker build -q --network host --target test -t doc-extractor-test project/app
+	cd project/eval && uv run -q --python 3.12 --with pytest --with rapidfuzz --with fastembed pytest -q tests
+
+project-build: project-test ## Build and push the extraction app image to the local registry
+	docker build -q --network host -t $(APP_IMAGE) project/app
+	docker push -q $(APP_IMAGE)
+
+secrets: ## Create/refresh Kubernetes secrets from .env (never committed)
 	@test -f .env || { echo "copy .env.example to .env first"; exit 1; }
 	@$(KUBECTL) create ns $(NS) --dry-run=client -o yaml | $(KUBECTL) apply -f - >/dev/null
 	@$(KUBECTL) -n $(NS) create secret generic gateway-api-key \
@@ -29,53 +64,47 @@ secrets: ## Create/refresh secrets from .env (never committed)
 	@$(KUBECTL) -n $(NS) create secret generic hf-token \
 	  --from-literal=HF_TOKEN="$(HF_TOKEN)" --dry-run=client -o yaml | $(KUBECTL) apply -f -
 
-deploy: ## Apply manifests
+project-deploy: secrets ## Deploy platform + app with the production model/pipeline
+	$(KUBECTL) -n $(NS) delete job model-prefetch --ignore-not-found
 	$(KUBECTL) apply -k $(OVERLAY)
+	$(MAKE) wait
 
-prefetch: ## Wait for model weights to be on the PVC
+wait:
 	$(KUBECTL) -n $(NS) wait --for=condition=complete job/model-prefetch --timeout=20m
-
-wait: ## Wait until vLLM has loaded the model and is Ready
 	$(KUBECTL) -n $(NS) rollout status deploy/vllm --timeout=15m
+	$(KUBECTL) -n $(NS) rollout status deploy/doc-extractor --timeout=5m
 	$(KUBECTL) -n $(NS) rollout status deploy/gateway --timeout=2m
 
-autoscale-demo: ## Time-slice the GPU into 2 units and deploy the KEDA 1<->2 overlay
-	$(KUBECTL) label node --all nvidia.com/device-plugin.config=timeslice --overwrite
-	$(KUBECTL) -n $(NS) delete job model-prefetch --ignore-not-found
-	$(MAKE) deploy OVERLAY=deploy/k8s/overlays/local-autoscale prefetch wait
-
-exclusive: ## Back to 1 GPU = 1 replica and the main 3B deployment
-	$(KUBECTL) -n $(NS) delete scaledobject vllm --ignore-not-found
-	$(KUBECTL) label node --all nvidia.com/device-plugin.config=exclusive --overwrite
-	$(KUBECTL) -n $(NS) delete job model-prefetch --ignore-not-found
-	$(MAKE) deploy prefetch
-	$(KUBECTL) -n $(NS) scale deploy vllm --replicas=1
-	$(MAKE) wait
-
-bench-sweep: ## Concurrency sweep 1..128 on ShareGPT (results/phase4-sweep-*)
-	scripts/bench/sweep.sh results/phase4-sweep-3b-awq
-
-bench-resilience: ## Kill the vLLM pod under load (graceful and forced)
-	scripts/bench/resilience.py --kill-mode graceful --out results/phase4-resilience/graceful
-	$(MAKE) wait
-	scripts/bench/resilience.py --kill-mode force --out results/phase4-resilience/force
-
-charts: ## Regenerate charts and results tables from raw results
-	scripts/analysis/make_charts.py
-
-smoke: ## One chat completion through the gateway
-	@curl -sf http://localhost:8088/v1/chat/completions \
-	  -H "Authorization: Bearer $(GATEWAY_API_KEY)" -H 'Content-Type: application/json' \
-	  -d '{"model":"qwen2.5-3b-instruct","messages":[{"role":"user","content":"Reply with OK."}],"max_tokens":5}' \
-	  && echo
+smoke: ## One extraction through the gateway
+	@curl -sf http://localhost:8088/v1/extract -H "Authorization: Bearer $(GATEWAY_API_KEY)" \
+	  -H 'Content-Type: application/json' \
+	  -d '{"document_id":"smoke","text":"Invoice no: 123\nSeller: ACME Ltd 1 Main St Springfield, IL 62701\nTotal $$ 10,00"}' \
+	  | python3 -m json.tool
 
 status:
 	$(KUBECTL) -n $(NS) get pods,svc,pvc -o wide
 
-CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
-validate: ## Schema-validate every overlay incl. CRDs (KEDA, ServiceMonitor); no cluster needed
-	@for o in deploy/k8s/overlays/* deploy/k8s/monitoring; do echo "== $$o"; \
-	  kubectl kustomize $$o | kubeconform -strict -summary -schema-location default -schema-location '$(CRD_SCHEMAS)' - || exit 1; done
+# ---------------------------------------------------------------- experiments
+experiment: ## Run one project experiment: make experiment EXP=experiments/project/02-serving-parallelism
+	experiments/lib/run_experiment.py $(EXP)
+
+experiments: ## Run all project experiments
+	@for e in experiments/project/*/; do experiments/lib/run_experiment.py $$e || exit 1; done
+	$(KUBECTL) apply -k $(OVERLAY)
+
+serving-bench: ## Serving benchmark suite (sweep, tuning, quantization, resilience)
+	experiments/serving/bench/suite.sh
+
+charts: ## Rebuild serving charts/tables and experiment reports from raw results
+	experiments/serving/analysis/make_charts.py
+	@for e in experiments/project/*/; do experiments/lib/run_experiment.py $$e --report-only; done
+
+# ---------------------------------------------------------------- quality gates
+validate: ## Schema-validate every kustomization (incl. CRDs) + terraform
+	@for o in project/deploy/overlays/* experiments/project/*/variants/* experiments/serving/variants/* observability/k8s; do \
+	  printf "%-70s " $$o; kubectl kustomize $$o | kubeconform -strict -summary -schema-location default \
+	  -schema-location '$(CRD_SCHEMAS)' - | tail -1 || exit 1; done
+	$(MAKE) tf-validate
 
 down:
 	$(KUBECTL) delete -k $(OVERLAY) --ignore-not-found

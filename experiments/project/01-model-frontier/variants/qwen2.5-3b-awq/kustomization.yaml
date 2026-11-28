@@ -1,0 +1,11 @@
+# 01-model-frontier / qwen2.5-3b-awq: Qwen2.5-3B-Instruct, AWQ int4 (production)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../../infra/platform/base
+  - ../../../../../project/deploy/base
+components:
+  - ../../../../../infra/platform/components/env-local
+  - ../../../../../project/model/qwen2.5-3b-awq
+  - ../../../../../project/pipeline/layout-guided

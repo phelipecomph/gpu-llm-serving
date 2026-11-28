@@ -1,0 +1,8 @@
+# Pipeline variant: flat OCR token stream, JSON-schema guided decoding
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - name: pipeline-config
+    literals:
+      - PREPROCESS=raw
+      - GUIDED_DECODING=true

@@ -1,0 +1,75 @@
+# The project's application: OCR words -> preprocessing -> LLM -> validated JSON.
+# Pipeline knobs come from the `pipeline-config` ConfigMap (project/pipeline/*).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: doc-extractor
+  labels: {app.kubernetes.io/name: doc-extractor}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app.kubernetes.io/name: doc-extractor}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: doc-extractor
+        llm-serving/client: "true"      # allowed to call vLLM (infra NetworkPolicy)
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: app
+          image: localhost:5000/doc-extractor:0.1.0
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: LLM_BASE_URL, value: "http://vllm.llm-serving.svc.cluster.local:8000/v1"}
+            - name: LLM_MODEL
+              valueFrom:
+                configMapKeyRef: {name: model-spec, key: SERVED_MODEL_NAME}
+          envFrom:
+            - configMapRef: {name: pipeline-config}
+          resources:
+            requests: {cpu: 200m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}   # ready only when the LLM answers
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: doc-extractor
+  labels: {app.kubernetes.io/name: doc-extractor}
+spec:
+  selector: {app.kubernetes.io/name: doc-extractor}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+# Per-pod DNS for the gateway's dynamic upstream.
+apiVersion: v1
+kind: Service
+metadata:
+  name: doc-extractor-headless
+  labels: {app.kubernetes.io/name: doc-extractor-headless}
+spec:
+  clusterIP: None
+  selector: {app.kubernetes.io/name: doc-extractor}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: doc-extractor
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: doc-extractor}
+  endpoints:
+    - {port: http, path: /metrics, interval: 5s}

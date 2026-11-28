@@ -1,0 +1,14 @@
+# prometheus-community/prometheus-pushgateway — sink for batch results
+# (offline quality evaluations, experiment summaries) so they live in the
+# same Prometheus/Grafana as the serving and GPU metrics.
+service:
+  type: NodePort
+  nodePort: 30091
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  # Keep the experiment/variant labels pushed by the job, don't overwrite them.
+  honorLabels: true
+resources:
+  requests: {cpu: 20m, memory: 32Mi}
+  limits: {memory: 128Mi}

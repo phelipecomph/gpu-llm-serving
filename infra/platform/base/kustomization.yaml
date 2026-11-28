@@ -1,0 +1,19 @@
+# Generic LLM serving platform: vLLM runtime, weight cache + prefetch, gateway,
+# network policy. Model-agnostic: a project supplies the `vllm-config` and
+# `model-spec` ConfigMaps (see project/model/*), and an environment component
+# (components/env-*) adapts it to where it runs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - namespace.yaml
+  - pvc-model-cache.yaml
+  - job-model-prefetch.yaml
+  - vllm-deployment.yaml
+  - gateway.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  # Hash-suffixed names: any config change rolls the pods that mount it.
+  - name: gateway-config
+    files:
+      - default.conf.template=config/gateway.conf.template
