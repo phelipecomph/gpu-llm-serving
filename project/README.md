@@ -68,5 +68,5 @@ make smoke            # one extraction through the gateway
 GATEWAY_API_KEY=... project/eval/run_eval.py --out /tmp/eval.json   # full offline evaluation
 ```
 
-Production choice (`deploy/overlays/local`): **Qwen2.5-3B-Instruct-AWQ**, `layout` preprocessing,
+Production choice (`deploy/overlays/local`): **Qwen2.5-3B-Instruct-AWQ**, `columns` preprocessing,
 guided decoding. The experiments in `experiments/project/` are what justify (or overturn) it.

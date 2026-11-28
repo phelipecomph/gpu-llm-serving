@@ -9,8 +9,8 @@ components:
   - ../../../../infra/platform/components/autoscaling
   - ../../../../infra/platform/components/env-cloud-gpu-pool
   - ../../../model/qwen2.5-3b-awq
-  - ../../../pipeline/layout-guided
+  - ../../../pipeline/columns-guided
 images:
   - name: localhost:5000/doc-extractor
     newName: REGISTRY/doc-extractor   # e.g. <account>.dkr.ecr.<region>.amazonaws.com
-    newTag: 0.3.0
+    newTag: 0.4.0

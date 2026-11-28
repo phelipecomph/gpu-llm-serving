@@ -25,7 +25,7 @@ class Settings:
         self.llm_model = os.environ.get("LLM_MODEL", "")  # empty: discover from /v1/models
         self.preprocess = os.environ.get("PREPROCESS", "layout")
         self.guided = os.environ.get("GUIDED_DECODING", "true").lower() == "true"
-        self.max_tokens = int(os.environ.get("MAX_TOKENS", "1536"))
+        self.max_tokens = int(os.environ.get("MAX_TOKENS", "2048"))
         self.timeout_s = float(os.environ.get("LLM_TIMEOUT_S", "120"))
         if self.preprocess not in PREPROCESSORS:
             raise ValueError(f"PREPROCESS must be one of {list(PREPROCESSORS)}")
@@ -126,15 +126,18 @@ async def extract(req: ExtractRequest) -> ExtractResponse:
     m.DURATION.labels("llm").observe(t2 - t1)
     m.DURATION.labels("total").observe(t2 - t0)
 
-    raw = parse_json(data["choices"][0]["message"]["content"] or "")
+    choice = data["choices"][0]
+    raw = parse_json(choice["message"]["content"] or "")
     if raw is None:
-        m.REQUESTS.labels("invalid_json").inc()
+        # Distinguish a cut-off generation (token budget) from a malformed one.
+        outcome = "truncated" if choice.get("finish_reason") == "length" else "invalid_json"
+        m.REQUESTS.labels(outcome).inc()
         return ExtractResponse(
             document_id=req.document_id,
             fields=None,
             valid_json=False,
             schema_valid=False,
-            error="invalid_json",
+            error=outcome,
             usage=usage,
             timings_ms=timings,
             pipeline=pipeline,

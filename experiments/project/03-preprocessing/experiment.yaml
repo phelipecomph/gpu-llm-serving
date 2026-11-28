@@ -13,5 +13,5 @@ variants:
   description: Rebuilt lines + ' | ' column gaps
   kustomize: variants/layout
 - name: columns
-  description: Rebuilt lines, two-column blocks emitted column by column
+  description: Rebuilt lines, two-column blocks emitted column by column (production after this experiment)
   kustomize: variants/columns

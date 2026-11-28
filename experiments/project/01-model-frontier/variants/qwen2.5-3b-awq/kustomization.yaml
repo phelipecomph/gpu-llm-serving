@@ -8,4 +8,4 @@ resources:
 components:
   - ../../../../../infra/platform/components/env-local
   - ../../../../../project/model/qwen2.5-3b-awq
-  - ../../../../../project/pipeline/layout-guided
+  - ../../../../../project/pipeline/columns-guided

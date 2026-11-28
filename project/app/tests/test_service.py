@@ -96,3 +96,17 @@ def test_blank_strings_become_null(client):
     )
     body = client.post("/v1/extract", json=DOC).json()
     assert body["fields"]["header"]["invoice_no"] is None and body["fields"]["header"]["iban"] is None
+
+
+@respx.mock
+def test_truncated_generation_is_reported(client):
+    resp = httpx.Response(
+        200,
+        json={
+            "choices": [{"message": {"content": '{"header": {"invoice_no": "4'}, "finish_reason": "length"}],
+            "usage": {},
+        },
+    )
+    respx.post(f"{BASE}/chat/completions").mock(return_value=resp)
+    body = client.post("/v1/extract", json=DOC).json()
+    assert body["error"] == "truncated" and body["valid_json"] is False

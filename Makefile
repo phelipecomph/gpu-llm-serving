@@ -11,7 +11,7 @@ export KUBECONFIG
 KUBECTL    := kubectl --kubeconfig $(KUBECONFIG)
 NS         := llm-serving
 OVERLAY    ?= project/deploy/overlays/local
-APP_IMAGE  := localhost:5000/doc-extractor:0.3.0
+APP_IMAGE  := localhost:5000/doc-extractor:0.4.0
 EXP        ?= experiments/project/01-model-frontier
 CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
