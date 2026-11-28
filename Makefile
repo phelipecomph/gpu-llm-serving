@@ -102,6 +102,7 @@ serving-bench: ## Serving benchmark suite (sweep, tuning, quantization, resilien
 charts: ## Rebuild serving charts/tables and experiment reports from raw results
 	experiments/serving/analysis/make_charts.py
 	@for e in experiments/project/*/; do experiments/lib/run_experiment.py $$e --report-only; done
+	experiments/lib/production_runs.py
 
 # ---------------------------------------------------------------- quality gates
 validate: ## Schema-validate every kustomization (incl. CRDs) + terraform

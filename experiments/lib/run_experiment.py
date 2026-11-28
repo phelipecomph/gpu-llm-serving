@@ -37,6 +37,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "observability" / "tools"))
 from promql import window_avg, window_max  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).parent))
+from production_runs import model_id  # noqa: E402
+
 KUBECONFIG = os.environ.get("KUBECONFIG", "/etc/rancher/k3s/k3s.yaml")
 K = ["kubectl", "--kubeconfig", KUBECONFIG, "-n", "llm-serving"]
 GATEWAY = os.environ.get("GATEWAY_URL", "http://localhost:8088")
@@ -223,6 +226,9 @@ def report(exp_dir: Path, spec: dict):
           f"${GPU_USD_PER_HOUR}/h (GCP g2-standard-4, 1× L4, on-demand) — an estimate, see the main README.", "",
           "| metric | " + " | ".join(r["variant"] for r in rows) + " |",
           "|---|" + "---|" * len(rows)]
+    by_name = {v["name"]: v for v in spec["variants"]}
+    md.append("| Model (exact id) | " + " | ".join(
+        f"`{model_id(exp_dir / by_name[r['variant']]['kustomize']) or 'n/a'}`" for r in rows) + " |")
     for k, (label, fmt) in FMT.items():
         vals = [fmt.format(r[k]) if r.get(k) is not None else "n/a" for r in rows]
         md.append(f"| {label} | " + " | ".join(vals) + " |")

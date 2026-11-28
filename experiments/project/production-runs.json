@@ -1,0 +1,62 @@
+{
+ "production_components": [
+  "project/model/qwen2.5-3b-awq",
+  "project/pipeline/columns-guided"
+ ],
+ "runs": [
+  {
+   "experiment": "01-model-frontier",
+   "variant": "qwen2.5-3b-awq",
+   "start_unix": 1795830400.0825648,
+   "app_pipeline": {
+    "model": "qwen2.5-3b-instruct",
+    "preprocess": "columns",
+    "guided": "true"
+   },
+   "DES": 0.7976481247468656,
+   "docs_per_s": 3.3793250419670158,
+   "usd_per_1k_docs": 0.05809838677697985,
+   "output_tokens_per_doc": 479.080412371134
+  },
+  {
+   "experiment": "03-preprocessing",
+   "variant": "columns",
+   "start_unix": 1795829241.4065938,
+   "app_pipeline": {
+    "model": "qwen2.5-3b-instruct",
+    "preprocess": "columns",
+    "guided": "true"
+   },
+   "DES": 0.7969407728194976,
+   "docs_per_s": 3.4803081188624376,
+   "usd_per_1k_docs": 0.05641262975230659,
+   "output_tokens_per_doc": 479.08453608247424
+  },
+  {
+   "experiment": "04-vision",
+   "variant": "text-3b",
+   "start_unix": 1795871857.1615627,
+   "app_pipeline": {
+    "model": "qwen2.5-3b-instruct",
+    "preprocess": "columns",
+    "guided": "true",
+    "input": "text"
+   },
+   "DES": 0.7976035879020442,
+   "docs_per_s": 3.616192215733641,
+   "usd_per_1k_docs": 0.054292836669220544,
+   "output_tokens_per_doc": 485.64948453608247
+  }
+ ],
+ "n": 3,
+ "docs_per_s": {
+  "min": 3.3793250419670158,
+  "max": 3.616192215733641,
+  "mean": 3.491941792187698
+ },
+ "throughput_spread_pct": 3.391625460317713,
+ "DES": {
+  "min": 0.7969407728194976,
+  "max": 0.7976481247468656
+ }
+}
