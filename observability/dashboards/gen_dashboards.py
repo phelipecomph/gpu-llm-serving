@@ -68,7 +68,7 @@ def stat(title, expr, x, y, unit="short", w=4, h=4, decimals=1, thresholds=None,
     }
 
 
-def bargauge(title, expr, legend, x, y, w=6, h=8, unit="short", decimals=2, maxv=None, desc=""):
+def bargauge(title, expr, legend, x, y, w=6, h=10, unit="short", decimals=2, maxv=None, desc=""):
     defaults = {"unit": unit, "decimals": decimals, "min": 0,
                 "thresholds": {"mode": "absolute", "steps": [{"color": "blue", "value": None}]},
                 "color": {"mode": "palette-classic"}}
@@ -264,7 +264,7 @@ def build_project():
 
     p.append(row("Offline evaluation per experiment (invoices, ground truth) — pushed by experiments/", y))
     y += 1
-    leg = "{{experiment}} / {{variant}}"
+    leg = "{{variant}}"  # variant names are unique across experiments; filter with $experiment
     p += [
         bargauge("DES — Document Extraction Score (0.60 EMS + 0.25 ESS + 0.15 SSS)", eq("DES"), leg, 0, y,
                  w=6, unit="percentunit", maxv=1),
@@ -274,14 +274,14 @@ def build_project():
         bargauge("SSS — free text (descriptions; embeddings)", eq("SSS"), leg, 18, y, unit="percentunit",
                  maxv=1),
     ]
-    y += 8
+    y += 10
     p += [
         bargauge("Valid JSON rate", eq("json_valid_rate"), leg, 0, y, unit="percentunit", maxv=1),
         bargauge("Latency p95 per document", eq("latency_p95_s"), leg, 6, y, unit="s"),
         bargauge("Output tokens/s (client)", eq("output_tok_s_client"), leg, 12, y, decimals=0),
         bargauge("GPU memory max (MiB)", eq("gpu_mem_used_max_mib"), leg, 18, y, decimals=0),
     ]
-    y += 8
+    y += 10
     p += [
         bargauge("Throughput (documents/s)", eq("docs_per_s"), leg, 0, y),
         bargauge("GPU utilization (avg during run)", eq("gpu_util_avg_pct"), leg, 6, y, unit="percent", maxv=100),

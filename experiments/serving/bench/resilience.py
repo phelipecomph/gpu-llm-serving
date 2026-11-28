@@ -167,9 +167,11 @@ async def main():
     failed = [r for r in rows if not r["ok"]]
     after = [r for r in rows if r["t_end"] >= kill_t]
     first_fail = min((r["t_end"] for r in failed), default=None)
-    # Outage: from first failure to the first request that *started* after it and succeeded.
-    recovered = min((r["t_end"] for r in rows if r["ok"] and first_fail is not None
-                     and r["t_start"] > first_fail), default=None)
+    # Anchor on when the last failing request *started*: a request sent just after the
+    # kill can hang until the gateway timeout and must not stretch the outage window.
+    last_fail = max((r["t_start"] for r in failed), default=None)
+    restored = min((r["t_end"] for r in rows if r["ok"] and last_fail is not None
+                    and r["t_start"] > last_fail), default=None)
     back_ready = [e["t"] for e in events if e["event"] == "ready_pods" and e["value"]
                   and e["t"] > kill_t]
     errors = {}
@@ -182,12 +184,14 @@ async def main():
         "kill_at_s": round(kill_t, 2),
         "requests_total": len(rows),
         "requests_ok": len(rows) - len(failed),
-        "requests_failed": len(failed),
+        "requests_failed": len(failed),  # attempts: clients retry every 0.5 s while down
         "failed_by_error": errors,
         "inflight_at_kill": len(inflight_at_kill),
         "inflight_at_kill_failed": sum(1 for r in inflight_at_kill if not r["ok"]),
         "first_failure_s_after_kill": None if first_fail is None else round(first_fail - kill_t, 2),
-        "client_outage_s": None if recovered is None else round(recovered - first_fail, 2),
+        "last_failed_request_sent_s_after_kill": None if last_fail is None else round(last_fail - kill_t, 2),
+        "traffic_restored_s_after_kill": None if restored is None else round(restored - kill_t, 2),
+        "client_outage_s": None if restored is None else round(restored - first_fail, 2),
         "pod_ready_again_s_after_kill": None if not back_ready else round(back_ready[0] - kill_t, 2),
         "requests_after_kill": len(after),
     }

@@ -607,7 +607,7 @@
         "x": 0,
         "y": 14,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -616,7 +616,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"DES\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -670,7 +670,7 @@
         "x": 6,
         "y": 14,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -679,7 +679,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"EMS\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -733,7 +733,7 @@
         "x": 12,
         "y": 14,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -742,7 +742,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"ESS\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -796,7 +796,7 @@
         "x": 18,
         "y": 14,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -805,7 +805,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"SSS\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -857,9 +857,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 24,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -868,7 +868,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"json_valid_rate\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -920,9 +920,9 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 22,
+        "y": 24,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -931,7 +931,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"latency_p95_s\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -982,9 +982,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 24,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -993,7 +993,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"output_tok_s_client\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -1044,9 +1044,9 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 22,
+        "y": 24,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -1055,7 +1055,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"gpu_mem_used_max_mib\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -1106,9 +1106,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 34,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -1117,7 +1117,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"docs_per_s\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -1168,9 +1168,9 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 30,
+        "y": 34,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -1179,7 +1179,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"gpu_util_avg_pct\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -1231,9 +1231,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 34,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -1242,7 +1242,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"energy_j_per_doc\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,
@@ -1293,9 +1293,9 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 30,
+        "y": 34,
         "w": 6,
-        "h": 8
+        "h": 10
       },
       "targets": [
         {
@@ -1304,7 +1304,7 @@
             "uid": "${datasource}"
           },
           "expr": "experiment_result{experiment=~\"$experiment\",metric=\"usd_per_1k_docs\"}",
-          "legendFormat": "{{experiment}} / {{variant}}",
+          "legendFormat": "{{variant}}",
           "refId": "A",
           "range": false,
           "instant": true,

@@ -31,7 +31,16 @@ Workload: `prefix_repetition` — 8 tenants, each with its own 1024-token system
 | off | 512 | 0 | 11.59 | 1168 | 162 | 902 | 11.5 | 28.1 | 3.58 | 0.0% |
 | on | 512 | 0 | 11.54 | 1156 | 178 | 808 | 11.3 | 28.3 | 3.63 | 0.0% |
 
-Prefix caching: TTFT p50 162 → 178 ms, output throughput 1168 → 1156 tok/s.
+Chat-like workload: TTFT p50 162 → 178 ms, output throughput 1168 → 1156 tok/s. The cache *was* hit (Prometheus: ~75% of prompt tokens served from cache), but this workload is decode-bound at this model size (1.3k-token prompts, 128-token answers, 32 concurrent), so skipping prefill does not move the bottleneck.
+
+Prefill-heavy workload (RAG-like): 4 shared 3072-token contexts, 128-token questions, 32-token answers, concurrency 16:
+
+| prefix caching | ok | fail | req/s | out tok/s | TTFT p50 (ms) | TTFT p95 (ms) | ITL p50 (ms) | TPOT p95 (ms) | E2E p95 (s) | error rate |
+|---|---|---|---|---|---|---|---|---|---|---|
+| off | 512 | 0 | 2.21 | 71 | 1410 | 2231 | 273.9 | 213.0 | 7.53 | 0.0% |
+| on | 512 | 0 | 21.91 | 701 | 278 | 430 | 8.4 | 19.3 | 0.75 | 0.0% |
+
+Here prefill dominates: TTFT p50 1410 → 278 ms, requests/s 2.21 → 21.91.
 
 ![prefix cache](../../../docs/charts/prefix_cache.png)
 
@@ -75,6 +84,19 @@ Quality (GSM8K test, first 250 questions, greedy, exact match on the final numbe
 | ShareGPT, c=64, 3000 prompts, KEDA 1→2 | 3000 | 0 | 14.16 | 2531 | 305 | 2263 | 14.7 | 31.4 | 12.31 | 0.0% |
 
 ![autoscale](../../../docs/charts/autoscale.png)
+
+## 5. Resilience: kill the only vLLM pod under load
+
+16 closed-loop streaming clients (max_tokens 128) through the gateway; 0.5 s client backoff after a failure. `graceful` = normal pod deletion (preStop 10 s + vLLM drain); `force` = `--grace-period=0 --force` (crash).
+
+| kill | requests | failed | in-flight at kill | in-flight failed | pod Ready again (s) | traffic restored (s) | client outage (s) | errors |
+|---|---|---|---|---|---|---|---|---|
+| graceful | 5403 | 2944 | 16 | 0 | 85.61 | 95.05 | 94.51 | http_502:2944 |
+| force | 4513 | 1153 | 16 | 0 | 41.61 | 49.85 | 48.7 | http_500:49, http_502:1100, http_504:4 |
+
+Failed = failed *attempts* (each client retries every 0.5 s while the model is down). Graceful deletion drained every in-flight request (0 failed) but lengthened the outage: with one GPU and `Recreate`, the replacement pod cannot start until the old one releases the GPU (preStop + drain + exit), and the gateway needs a few more seconds to re-resolve the new pod. With two or more GPUs (cloud overlay: PDB + RollingUpdate maxSurge 1) a second replica serves throughout.
+
+![resilience](../../../docs/charts/resilience.png)
 
 ## 6. Cost estimate (per 1M output tokens)
 

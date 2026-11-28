@@ -1,0 +1,22 @@
+[
+ {
+  "t": 0.36345672607421875,
+  "event": "ready_pods",
+  "value": "vllm-8486d9c5b8-zjdz5"
+ },
+ {
+  "t": 60.23266792297363,
+  "event": "kill",
+  "value": "graceful vllm-8486d9c5b8-zjdz5"
+ },
+ {
+  "t": 60.72497296333313,
+  "event": "ready_pods",
+  "value": ""
+ },
+ {
+  "t": 145.84496927261353,
+  "event": "ready_pods",
+  "value": "vllm-8486d9c5b8-nkddr"
+ }
+]

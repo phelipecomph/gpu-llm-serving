@@ -209,3 +209,14 @@ Format: decision, alternatives considered, why. Newest last.
   (`fmt`, `validate`), not applied.
 - Bare metal uses `infra/host/setup-gpu-host.sh` (toolkit + k3s); for a fleet it would become an
   Ansible role or a baked image.
+
+## D-023 — Variant overrides patch CLI flags, never copy config files
+
+- **Incident:** a serving variant (`max-num-seqs 8`) was defined as a full copy of the model's vLLM
+  config. The model config later gained the compact-JSON setting (D-018); the copy did not, and the
+  variant silently ran a different decoding setup. The entity score collapsed to 0.05 while EMS
+  looked normal — the per-field-kind scores are what exposed it.
+- **Decision:** overrides are Kustomize Components that only replace the container `args` with
+  `--config <model config>` plus the flags under test (vLLM gives CLI flags precedence). A variant
+  can no longer drift from the configuration it is compared against. The affected run was discarded
+  and repeated.

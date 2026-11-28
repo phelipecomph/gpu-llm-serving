@@ -8,7 +8,24 @@ experiment that measures **task quality and system cost on the same timeline**.
 Everything here was run on one machine (RTX 3080 10 GB, WSL2, k3s). All numbers are measured;
 estimates are labeled as such. The one-page summary is in [REPORT.md](REPORT.md).
 
-<!-- RESULTS-HEADLINE -->
+## Headline numbers
+
+Production configuration: **Qwen2.5-3B-Instruct-AWQ** on vLLM 0.34, `columns` OCR preprocessing,
+JSON-schema guided decoding; 485 invoices, 16 concurrent requests through the gateway.
+
+| Task quality | | System | |
+|---|---|---|---|
+| **DES** (consolidated) | **0.798** | Documents / s | 3.38 |
+| EMS · exact fields | 0.766 | Latency p50 / p95 | 4.4 s / 7.1 s |
+| ESS · entities | 0.875 | Output tokens / s at saturation (chat traffic, 64 concurrent) | 2.1k |
+| SSS · free text | 0.797 | Engine cold → warm start (compile cache on PVC) | 110 s → 6 s |
+| Valid JSON | 99% | Est. cost per 1k documents (L4 on-demand) | $0.066 |
+
+The trade-off in one picture: every served model on the same pipeline and load
+([experiment 01](experiments/project/01-model-frontier/results/REPORT.md)).
+
+![throughput vs quality](experiments/project/01-model-frontier/results/frontier.png)
+
 
 ## Repository layout: four domains
 
@@ -22,6 +39,14 @@ estimates are labeled as such. The one-page summary is in [REPORT.md](REPORT.md)
 Design decisions and the reasoning behind them: [DECISIONS.md](DECISIONS.md).
 
 ## Architecture
+
+Two layers share one cluster. The **platform** (infra) is model-agnostic: vLLM on a GPU node,
+weight cache, gateway, autoscaling, observability. The **project** (task) decides which model the
+platform serves, how documents become prompts and how quality is judged.
+
+![architecture](docs/images/architecture.svg)
+
+The same flow as a Mermaid diagram:
 
 ```mermaid
 flowchart LR
@@ -76,7 +101,120 @@ Prometheus: http://localhost:30090 · Gateway: http://localhost:8088.
 `make help` lists every target; `make validate` schema-checks all 21 kustomizations (incl. CRDs)
 and the Terraform without a cluster.
 
-<!-- RESULTS -->
+## Results
+
+Raw data, per-variant JSON and generated reports live next to each experiment; nothing below is
+typed by hand from memory.
+
+### The task and how it is scored
+
+The product extracts fields from invoices (OCR words + boxes in, validated JSON out). Each field
+kind is scored with the metric that matches how it fails — details in [project/README.md](project/README.md):
+
+![annotated invoice](docs/images/invoice-annotated.png)
+
+*Blue: exact fields (EMS, character match). Orange: entities (ESS, Levenshtein). Green: free text
+(SSS, embedding similarity). DES = 0.60·EMS + 0.25·ESS + 0.15·SSS.*
+
+### Project experiments: quality and system cost, one change at a time
+
+Each experiment deploys its variants on the cluster, evaluates all 485 invoices through the gateway
+and reads GPU/serving metrics over the same window ([how](experiments/README.md)).
+
+**01 · Model size and quantization** — [report](experiments/project/01-model-frontier/results/REPORT.md)
+
+| Model | DES | EMS | ESS | SSS | docs/s | p95 (s) | GPU energy/doc | $/1k docs (est.) |
+|---|---|---|---|---|---|---|---|---|
+| Qwen2.5-0.5B FP16 | 0.442 | 0.264 | 0.787 | 0.580 | 6.30 | 3.8 | 30 J | 0.035 |
+| Qwen2.5-1.5B AWQ | 0.657 | 0.537 | 0.892 | 0.744 | 4.51 | 5.0 | 55 J | 0.050 |
+| Qwen2.5-1.5B FP16 | 0.592 | 0.435 | 0.909 | 0.694 | 3.86 | 5.7 | 80 J | 0.058 |
+| **Qwen2.5-3B AWQ** (prod) | **0.798** | 0.766 | 0.875 | 0.797 | 3.38 | 7.1 | 79 J | 0.066 |
+| Qwen2.5-7B AWQ | 0.832 | 0.759 | 0.972 | 0.890 | 2.12 | 11.2 | 146 J | 0.106 |
+
+Smaller is faster and cheaper, and the score falls fast: 0.5B gives 1.9× the throughput of 3B at
+55% of its DES. 7B buys +0.034 DES (mostly entities and free text) for 0.63× the throughput and
+1.6× the cost; exact fields do not improve, because they are capped by OCR errors and a few noisy
+labels rather than by the model. On this task the **AWQ 1.5B beat its FP16 original**, while
+GSM8K says the opposite (64.8% vs 72.4%): generic benchmarks did not predict task quality here.
+The 7B model only fits at 80% of VRAM with 16 sequences, and needs the desktop to hold < 2 GiB.
+
+**02 · Batching and parallelism** (Qwen2.5-1.5B AWQ, 32 concurrent) — [report](experiments/project/02-serving-parallelism/results/REPORT.md)
+
+| Serving | DES | docs/s | p50 / p95 (s) | GPU util | GPU energy/doc | $/1k docs (est.) |
+|---|---|---|---|---|---|---|
+| 1 replica, `max-num-seqs` 8 | 0.656 | 3.57 | 8.7 / 10.4 | 92% | 82 J | 0.063 |
+| 1 replica, `max-num-seqs` 64 | 0.658 | **6.20** | 4.7 / 7.4 | 61% | **32 J** | **0.036** |
+| 2 replicas, time-sliced GPU | 0.658 | 4.11 | 7.1 / 10.9 | 84% | 63 J | 0.054 |
+
+Infra-only changes move throughput 1.7× and leave quality untouched (±0.002). A larger batch
+ceiling is the cheapest win: the GPU does the same work in fewer, fuller steps. Two replicas
+time-sharing one GPU lose to one replica with a large batch (each gets half the KV cache and they
+contend for the same SMs); replicas pay off when each has its own GPU.
+
+**03 · OCR preprocessing** (Qwen2.5-3B AWQ) — [report](experiments/project/03-preprocessing/results/REPORT.md)
+
+| Preprocessing | DES | EMS | ESS | SSS | docs/s |
+|---|---|---|---|---|---|
+| raw token stream | 0.371 | 0.292 | 0.410 | 0.623 | 3.34 |
+| layout lines | 0.747 | 0.762 | 0.681 | 0.798 | 3.70 |
+| **columns** (prod) | **0.797** | 0.764 | 0.874 | 0.798 | 3.48 |
+
+The largest quality gain of the project, at no throughput cost. Rebuilding visual lines from word
+boxes doubles DES; un-interleaving the side-by-side Seller | Client block lifts entities from 0.68
+to 0.87, because row-wise text made the model swap the two parties. Repeat runs moved DES by
+±0.002 and throughput by up to ~10%.
+
+### Serving benchmarks (capacity, tuning, resilience)
+
+Generic chat traffic (ShareGPT) on the raw OpenAI API — [full tables](experiments/serving/results/RESULTS.md).
+
+![concurrency sweep](docs/charts/sweep.png)
+
+- **Saturation:** a single Qwen2.5-3B-AWQ replica plateaus at **~2.1k output tok/s** from 64
+  concurrent requests; the knee is at 32 (2.0k tok/s, TTFT p95 0.33 s). Beyond `max-num-seqs`,
+  requests only queue: TTFT p95 6.6 s at 128 concurrent.
+- **Batch ceiling:** `max-num-seqs` 16 caps throughput at 1.58k tok/s; 128 keeps 2.1k tok/s at 128
+  concurrent and cuts TTFT p95 from 6.6 s to 1.2 s.
+- **Prefix caching depends on the workload.** Chat-like traffic (1.3k-token prompts, 128-token
+  answers) hit the cache for 75% of prompt tokens yet latency did not move: it is decode-bound. On a
+  prefill-heavy RAG-like workload (3k-token shared contexts, 32-token answers) the same flag gave
+  **9.9× requests/s** (2.2 → 21.9) and TTFT p50 1.41 s → 0.28 s.
+- **Quantization (1.5B):** AWQ 3.56k vs FP16 2.99k tok/s at 64 concurrent, 2.7× smaller weights (1.1 vs 2.98 GiB),
+  2.1× the KV cache.
+- **Autoscaling:** KEDA on `num_requests_waiting` scaled 1 → 2 replicas ~15 s after the queue built
+  up; the new replica was Ready ~60 s later; TTFT p95 2.4 s → 0.4 s, throughput flat (one GPU).
+  ![autoscaling](docs/charts/autoscale.png)
+- **Resilience (kill the only vLLM pod under 16 streaming clients):** graceful deletion drained all
+  16 in-flight requests (0 failed), but with one GPU and `Recreate` the replacement can only start
+  after the old pod releases the GPU: Ready after 86 s, traffic back after 95 s. A forced kill came
+  back faster (Ready 42 s, traffic 50 s). The 8-10 s between Ready and traffic is the gateway
+  re-resolving pods (D-012). With two GPUs the cloud overlay (PDB, RollingUpdate maxSurge 1) keeps
+  a replica serving throughout. ![resilience](docs/charts/resilience.png)
+
+### Cost estimate
+
+Measured throughput priced at on-demand list prices (us-east-1, checked 2026-11-27): AWS g6.xlarge
+(1× L4) $0.805/h, g5.xlarge (1× A10G) $1.006/h.
+
+| Basis | Throughput | $ per 1M output tokens (L4) | $ per 1k documents (L4) |
+|---|---|---|---|
+| Chat traffic at saturation (3B AWQ) | 2,115 tok/s | $0.106 | — |
+| Invoice extraction, production config | 3.38 docs/s | — | $0.066 |
+| Invoice extraction, best serving config (1.5B AWQ, batch 64) | 6.20 docs/s | — | $0.036 |
+
+Assumptions: the cloud GPU sustains the throughput measured on the RTX 3080 (it will not: decode is
+memory-bandwidth-bound and an L4 has ~300 GB/s vs ~760 GB/s, so expect *lower* throughput and higher
+cost per token; the 24 GB would allow a bigger batch, partly compensating); 100% utilization at the
+stated operating point (divide by real average utilization); GPU instance only, no egress, storage
+or control plane.
+
+### Dashboards
+
+Grafana shows both lenses on one timeline, with every experiment run as an annotation band.
+
+![vLLM serving dashboard](docs/images/grafana-serving.png)
+![project dashboard](docs/images/grafana-project.png)
+
 
 ## What I would change for real multi-node production
 

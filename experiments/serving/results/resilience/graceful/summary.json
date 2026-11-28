@@ -1,0 +1,19 @@
+{
+ "kill_mode": "graceful",
+ "concurrency": 16,
+ "kill_at_s": 60.23,
+ "requests_total": 5403,
+ "requests_ok": 2459,
+ "requests_failed": 2944,
+ "failed_by_error": {
+  "http_502": 2944
+ },
+ "inflight_at_kill": 16,
+ "inflight_at_kill_failed": 0,
+ "first_failure_s_after_kill": 0.54,
+ "client_outage_s": 94.51,
+ "pod_ready_again_s_after_kill": 85.61,
+ "requests_after_kill": 4485,
+ "traffic_restored_s_after_kill": 95.05,
+ "last_failed_request_sent_s_after_kill": 94.46
+}

@@ -240,8 +240,9 @@ if modes:
         s = load(rd / m / "summary.json")
         srows.append({"kill": m, "requests": s["requests_total"], "failed": s["requests_failed"],
                       "in-flight at kill": s["inflight_at_kill"], "in-flight failed": s["inflight_at_kill_failed"],
-                      "client outage (s)": s["client_outage_s"],
                       "pod Ready again (s)": s["pod_ready_again_s_after_kill"],
+                      "traffic restored (s)": s.get("traffic_restored_s_after_kill"),
+                      "client outage (s)": s["client_outage_s"],
                       "errors": ", ".join(f"{k}:{v}" for k, v in s["failed_by_error"].items())})
         rq = list(csv.DictReader((rd / m / "requests.csv").open()))
         ok = [(float(x["t_end"]), float(x["t_end"]) - float(x["t_start"])) for x in rq if x["ok"] == "True"]
@@ -263,7 +264,12 @@ if modes:
            "a failure. `graceful` = normal pod deletion (preStop 10 s + vLLM drain); `force` = "
            "`--grace-period=0 --force` (crash).", ""]
     md += table(srows)
-    md += ["![resilience](../../../docs/charts/resilience.png)", ""]
+    md += ["Failed = failed *attempts* (each client retries every 0.5 s while the model is down). "
+           "Graceful deletion drained every in-flight request (0 failed) but lengthened the outage: with one "
+           "GPU and `Recreate`, the replacement pod cannot start until the old one releases the GPU (preStop "
+           "+ drain + exit), and the gateway needs a few more seconds to re-resolve the new pod. With two or "
+           "more GPUs (cloud overlay: PDB + RollingUpdate maxSurge 1) a second replica serves throughout.",
+           "", "![resilience](../../../docs/charts/resilience.png)", ""]
 
 # ---------------------------------------------------------------- cost estimate
 # On-demand list prices, us-east-1, Linux (checked 2026-11-27 via public price
