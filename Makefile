@@ -35,8 +35,8 @@ infra-host: ## (root) NVIDIA Container Toolkit + k3s on a GPU host: sudo make in
 infra-cluster: ## GPU device plugin, KEDA, local registry
 	infra/cluster/bootstrap.sh
 
-tf-validate: ## terraform fmt + validate for the AWS EKS GPU stack (no credentials needed)
-	cd infra/terraform/aws-eks && terraform fmt -check -recursive && terraform init -backend=false -input=false >/dev/null && terraform validate
+tf-validate: ## terraform fmt + validate for the GCP GKE GPU stack (no credentials needed)
+	cd infra/terraform/gcp-gke && terraform fmt -check -recursive && terraform init -backend=false -input=false >/dev/null && terraform validate
 
 # ---------------------------------------------------------------- observability
 observability: ## Prometheus/Grafana, Pushgateway, DCGM exporter, dashboards

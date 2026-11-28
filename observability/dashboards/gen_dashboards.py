@@ -288,7 +288,7 @@ def build_project():
         bargauge("GPU energy per document", eq("energy_j_per_doc"), leg, 12, y, unit="joule", decimals=0),
         bargauge("Est. cost per 1k documents (L4 on-demand)", eq("usd_per_1k_docs"), leg, 18, y,
                  unit="currencyUSD", decimals=3,
-                 desc="GPU-seconds per document at the measured throughput x $0.805/h. Estimate."),
+                 desc="GPU-seconds per document at the measured throughput x $0.7068/h (GCP g2-standard-4, 1x L4). Estimate."),
     ]
 
     return {

@@ -1,5 +1,5 @@
 # Provider/module cache and local state never belong in git. State may hold
-# sensitive values; use a remote backend (S3) for anything shared.
+# sensitive values; use a remote backend (GCS) for anything shared.
 .terraform/
 *.tfstate
 *.tfstate.*

@@ -16,7 +16,7 @@ infra/
     env-cloud-gpu-pool/          managed GPU pool: RWX cache, RollingUpdate, PDB, zone spread,
                                  24 GB sizing via CLI overrides
     autoscaling/                 KEDA ScaledObject on vLLM queue depth
-  terraform/aws-eks/             VPC + EKS + L4 GPU node group + EFS (+ optional add-ons)
+  terraform/gcp-gke/             VPC + GKE + L4 GPU node pool + Filestore CSI + Artifact Registry
   tools/check_openai_compat.py   gateway check with the official openai SDK (`make api-check`)
 ```
 
@@ -24,11 +24,11 @@ infra/
 
 | | Local (this repo's measurements) | Cloud (validated, not applied) |
 |---|---|---|
-| Host | WSL2 + RTX 3080 10 GB shared with the desktop | `g6.xlarge` nodes, 1× L4 24 GB each |
-| Provisioning | `sudo make infra-host` (toolkit + k3s) | `infra/terraform/aws-eks` |
-| GPU scheduling | NVIDIA device plugin, node labeled by hand (no PCI info on WSL2) | device plugin; EKS accelerated AMI ships driver + toolkit |
-| Replicas | 1 (exclusive) or 2 time-sliced | 2..8, one GPU each, KEDA + cluster autoscaler |
-| Model cache | local-path PVC (RWO) | EFS StorageClass `shared-rwx` (RWX) |
+| Host | WSL2 + RTX 3080 10 GB shared with the desktop | GKE `g2-standard-4` nodes, 1× L4 24 GB each |
+| Provisioning | `sudo make infra-host` (toolkit + k3s) | `infra/terraform/gcp-gke` |
+| GPU scheduling | NVIDIA device plugin, node labeled by hand (no PCI info on WSL2) | GKE installs the driver and runs its own device plugin (no RuntimeClass) |
+| Replicas | 1 (exclusive) or 2 time-sliced | 2..8, one GPU each, KEDA + GKE cluster autoscaler |
+| Model cache | local-path PVC (RWO) | Filestore StorageClass `shared-rwx` (RWX) |
 | Overlay | `project/deploy/overlays/local` | `project/deploy/overlays/cloud-gpu-pool` |
 
 **Bare metal** is the local column without WSL quirks: `infra/host/setup-gpu-host.sh` on any
@@ -39,7 +39,7 @@ the managed-cloud path.
 ```bash
 sudo make infra-host        # once per host
 make infra-cluster          # device plugin, KEDA, registry
-make tf-validate            # terraform fmt + validate (no AWS credentials needed)
+make tf-validate            # terraform fmt + validate (no GCP credentials needed)
 make api-check              # after deploy: OpenAI API via the gateway (models, chat, SSE, json_schema, 401)
 ```
 

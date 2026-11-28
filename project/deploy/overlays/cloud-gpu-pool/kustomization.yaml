@@ -1,4 +1,4 @@
-# The project on a managed cloud GPU node pool (infra/terraform/aws-eks).
+# The project on a managed cloud GPU node pool (infra/terraform/gcp-gke).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: llm-serving
@@ -12,5 +12,5 @@ components:
   - ../../../pipeline/columns-guided
 images:
   - name: localhost:5000/doc-extractor
-    newName: REGISTRY/doc-extractor   # e.g. <account>.dkr.ecr.<region>.amazonaws.com
+    newName: REGISTRY/doc-extractor   # terraform output image_registry: <region>-docker.pkg.dev/<project>/llm-serving
     newTag: 0.5.2

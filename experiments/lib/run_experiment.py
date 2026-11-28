@@ -43,7 +43,9 @@ GATEWAY = os.environ.get("GATEWAY_URL", "http://localhost:8088")
 PUSHGATEWAY = os.environ.get("PUSHGATEWAY_URL", "http://localhost:30091")
 GRAFANA = os.environ.get("GRAFANA_URL", "http://localhost:3000")
 GRAFANA_AUTH = ("admin", os.environ.get("GRAFANA_ADMIN_PASSWORD", "admin"))
-GPU_USD_PER_HOUR = float(os.environ.get("GPU_USD_PER_HOUR", "0.805"))  # AWS g6.xlarge (L4) on-demand
+# GCP g2-standard-4 (1x NVIDIA L4), us-central1 on-demand, checked 2026-11-28. Cost is derived from
+# measured throughput, so `--report-only` re-prices every variant without rerunning it.
+GPU_USD_PER_HOUR = float(os.environ.get("GPU_USD_PER_HOUR", "0.7068"))
 
 
 def sh(cmd, **kw):
@@ -218,7 +220,7 @@ def report(exp_dir: Path, spec: dict):
           f"({rows[0]['documents']} invoices), through the gateway, concurrency "
           f"{spec.get('eval', {}).get('concurrency', 16)}. System metrics are averaged over the same window "
           "(DCGM + vLLM via Prometheus). Cost = GPU-seconds per document × "
-          f"${GPU_USD_PER_HOUR}/h (AWS g6.xlarge L4 on-demand) — an estimate, see the main README.", "",
+          f"${GPU_USD_PER_HOUR}/h (GCP g2-standard-4, 1× L4, on-demand) — an estimate, see the main README.", "",
           "| metric | " + " | ".join(r["variant"] for r in rows) + " |",
           "|---|" + "---|" * len(rows)]
     for k, (label, fmt) in FMT.items():
@@ -292,7 +294,22 @@ def main():
         for v in spec["variants"]:
             if wanted is None or v["name"] in wanted:
                 run_variant(exp_dir, spec, v, key, a.skip_deploy)
+    else:
+        reprice(exp_dir, spec)
     report(exp_dir, spec)
+
+
+def reprice(exp_dir: Path, spec: dict):
+    """Re-derive cost per document from the measured throughput at the current GPU price and
+    re-publish the variant to the Pushgateway (the Project dashboard reads it from there)."""
+    for v in spec["variants"]:
+        f = exp_dir / "results" / v["name"] / "summary.json"
+        if not f.exists():
+            continue
+        s = json.loads(f.read_text())
+        s["usd_per_1k_docs"] = GPU_USD_PER_HOUR / 3600 / s["docs_per_s"] * 1000
+        f.write_text(json.dumps(s, indent=1))
+        push(spec["name"], v["name"], s)
 
 
 if __name__ == "__main__":

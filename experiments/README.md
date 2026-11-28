@@ -65,13 +65,15 @@ against the first variant and a per-field breakdown.
 - Quality at temperature 0 repeated within ±0.002 DES across runs; throughput within ~10%.
 - The first run of a variant after a model change includes no warm-up penalty: the runner warms
   the server before the measured window.
-- Cost per 1k documents = GPU $/h ÷ 3600 × (1 ÷ docs/s) × 1000, with an AWS L4 on-demand price
-  (g6.xlarge, $0.805/h, `GPU_USD_PER_HOUR`). One model owns the GPU, so GPU-seconds per document is
+- Cost per 1k documents = GPU $/h ÷ 3600 × (1 ÷ docs/s) × 1000, with a GCP L4 on-demand price
+  (`g2-standard-4`, us-central1, $0.7068/h, `GPU_USD_PER_HOUR`). Cost is derived from the measured
+  throughput, so `make charts` (`--report-only`) re-prices every variant at a new price without
+  rerunning anything. One model owns the GPU, so GPU-seconds per document is
   the inverse of the measured throughput. Measured on an RTX 3080 and priced at an L4 rate: an
   estimate for comparing variants, not a quote. Energy per document = average GPU power (DCGM) ×
   GPU-seconds per document.
 - Experiment 04 re-measured production with the strict guided schema (D-024): 0.798 DES, the same
-  as experiment 01 with the old schema; its cost ($0.062 vs $0.066) is within run-to-run variance.
+  as experiment 01 with the old schema; its cost ($0.054 vs $0.058) is within run-to-run variance.
 - `eval.image: true` makes the eval send the page image with every request (text variants ignore
   it), so all variants of an experiment get the same payload.
 

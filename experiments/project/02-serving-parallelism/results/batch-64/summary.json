@@ -56,5 +56,5 @@
  "vllm_ttft_p95_s": null,
  "vllm_output_tok_s_avg": 1893.2498578550726,
  "energy_j_per_doc": 31.804727950245187,
- "usd_per_1k_docs": 0.036080000912610606
+ "usd_per_1k_docs": 0.03167868900004121
 }

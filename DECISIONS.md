@@ -208,11 +208,22 @@ context, `limit-mm-per-prompt` (one image) and `mm-processor-kwargs` (image reso
 
 ## D-022 — Terraform for the cloud path, host script for bare metal
 
-- `infra/terraform/aws-eks`: VPC, EKS, a `system` node group and a `gpu-l4` (g6.xlarge) managed node
-  group on the NVIDIA AL2023 AMI (driver and toolkit preinstalled), EFS + `shared-rwx`
-  StorageClass for the weight cache, a `nvidia` RuntimeClass, cluster-autoscaler IAM. Cluster
-  objects and Helm add-ons are opt-in variables so `plan` needs no cluster access. Validated
-  (`fmt`, `validate`), not applied.
+- `infra/terraform/gcp-gke`: VPC-native network with Cloud NAT, a regional private GKE cluster
+  (Dataplane V2, so the NetworkPolicy is enforced; Workload Identity), a `system` node pool and a
+  `gpu-l4` node pool of `g2-standard-4` (1× L4) across three zones with `location_policy = ANY`,
+  Filestore CSI + `shared-rwx` StorageClass for the weight cache, Artifact Registry for the app
+  image, a least-privilege node service account. Cluster objects and Helm add-ons are opt-in
+  variables so `plan` needs no cluster access. Validated (`fmt`, `validate`), not applied.
+- **Why GKE (2026-11-28, replaced an EKS version):** GKE installs the NVIDIA driver and runs its
+  own device plugin and cluster autoscaler, so the cloud path has fewer moving parts (no device
+  plugin chart, no RuntimeClass, no autoscaler IAM). The cloud component removes
+  `runtimeClassName: nvidia` (a k3s detail) and keeps the `node-pool: gpu-l4` selector; GKE taints
+  GPU nodes `nvidia.com/gpu=present:NoSchedule`, which the existing toleration covers. Cost
+  estimates use the `g2-standard-4` on-demand price ($0.7068/h, us-central1).
+- **Known gap:** the repo's DCGM exporter DaemonSet is written for k3s. On GKE, GPU metrics come
+  from GKE's managed DCGM collection (enabled in Terraform) into Managed Service for Prometheus;
+  pointing the Grafana GPU panels at it, or deploying NVIDIA's GKE-specific exporter, is left to
+  the first real apply.
 - Bare metal uses `infra/host/setup-gpu-host.sh` (toolkit + k3s); for a fleet it would become an
   Ansible role or a baked image.
 

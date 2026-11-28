@@ -100,15 +100,15 @@ Failed = failed *attempts* (each client retries every 0.5 s while the model is d
 
 ## 6. Cost estimate (per 1M output tokens)
 
-**Estimate.** Throughput is measured on the RTX 3080; prices are on-demand list prices for single-GPU cloud instances (us-east-1, checked 2026-11-27). Formula: `$/h ÷ (tok/s × 3600) × 1e6`.
+**Estimate.** Throughput is measured on the RTX 3080; prices are on-demand list prices for a single-L4 GCP instance (us-central1, checked 2026-11-28). Formula: `$/h ÷ (tok/s × 3600) × 1e6`.
 
-| operating point | concurrency | measured out tok/s | M out tok / GPU-hour | $ / 1M out tok @ AWS g6.xlarge (1x L4 24 GB) $0.805/h | $ / 1M out tok @ AWS g5.xlarge (1x A10G 24 GB) $1.006/h |
-|---|---|---|---|---|---|
-| peak (saturation) | 64 | 2115 | 7.61 | $0.106 | $0.132 |
-| TTFT p95 ≤ 500 ms | 32 | 2010 | 7.23 | $0.111 | $0.139 |
+| operating point | concurrency | measured out tok/s | M out tok / GPU-hour | $ / 1M out tok @ GCP g2-standard-4 (1x L4 24 GB) $0.7068/h |
+|---|---|---|---|---|
+| peak (saturation) | 64 | 2115 | 7.61 | $0.093 |
+| TTFT p95 ≤ 500 ms | 32 | 2010 | 7.23 | $0.098 |
 
 Assumptions and caveats:
-- Assumes the cloud GPU sustains the throughput measured here. It will not be identical: decode is memory-bandwidth-bound, and the RTX 3080 has ~760 GB/s vs ~300 GB/s (L4) and ~600 GB/s (A10G), so an L4 would likely deliver *less* tok/s on this model and the cost per token would be correspondingly higher (e.g. half the throughput = double the cost). The 24 GB of either cloud GPU would also allow a larger KV cache and batch than the ~5.5 GB slice used here.
+- Assumes the cloud GPU sustains the throughput measured here. It will not be identical: decode is memory-bandwidth-bound, and the RTX 3080 has ~760 GB/s vs ~300 GB/s (L4), so an L4 would likely deliver *less* tok/s on this model and the cost per token would be correspondingly higher (e.g. half the throughput = double the cost). The 24 GB of the L4 would also allow a larger KV cache and batch than the ~5.5 GB slice used here.
 - 100% utilization at the stated operating point; real traffic has troughs, so divide by average utilization (e.g. 40% busy ⇒ 2.5× the cost).
 - All GPU time is attributed to output tokens; the input (prompt) tokens processed in the same runs (ShareGPT: ~1.2-1.3 input tokens per output token) are not priced separately.
 - Excludes egress, storage, control plane, and the CPU/RAM of gateway and monitoring.

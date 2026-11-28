@@ -1,5 +1,5 @@
-# Managed cloud GPU node pool (EKS/GKE; see infra/terraform/aws-eks): one GPU
-# per replica, KEDA scales 2..8 on queue depth and the cluster autoscaler adds
+# Managed cloud GPU node pool (GKE; see infra/terraform/gcp-gke): one L4 per
+# replica, KEDA scales 2..8 on queue depth and the GKE cluster autoscaler adds
 # GPU nodes underneath. Use together with components/autoscaling.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
@@ -11,7 +11,7 @@ patches:
       - {op: replace, path: /spec/minReplicaCount, value: 2}
       - {op: replace, path: /spec/maxReplicaCount, value: 8}
   # Replicas on many nodes can't share a RWO volume: weights come from a
-  # ReadWriteMany volume (EFS / Filestore) populated once by the prefetch Job.
+  # ReadWriteMany volume (Filestore) populated once by the prefetch Job.
   - target: {kind: PersistentVolumeClaim, name: model-cache}
     patch: |
       - {op: replace, path: /spec/accessModes, value: [ReadWriteMany]}
@@ -22,6 +22,10 @@ patches:
       - op: replace
         path: /spec/strategy
         value: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+      # GKE installs the driver and exposes GPUs through its own device
+      # plugin; there is no "nvidia" RuntimeClass (that is a k3s detail).
+      - op: remove
+        path: /spec/template/spec/runtimeClassName
       - op: add
         path: /spec/template/spec/nodeSelector
         value: {node-pool: gpu-l4}

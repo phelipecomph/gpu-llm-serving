@@ -14,18 +14,18 @@ Production configuration: **Qwen2.5-3B-Instruct-AWQ** on vLLM 0.34, `columns` OC
 JSON-schema guided decoding; 485 invoices, 16 concurrent requests through the gateway. Latest
 measurement of production: the `text-3b` variant of experiment 04 (strict guided schema, D-024).
 Experiment 01 measured the same configuration with the earlier schema at the same DES and
-$0.066 per 1k documents (run-to-run variance).
+$0.058 per 1k documents (run-to-run variance).
 
 | Task quality | | System | |
 |---|---|---|---|
-| **DES** (consolidated) | **0.798** | Est. cost per 1k documents (L4 on-demand) | **$0.062** |
+| **DES** (consolidated) | **0.798** | Est. cost per 1k documents (GCP L4 on-demand) | **$0.054** |
 | EMS · exact fields | 0.767 | Documents / s | 3.62 |
 | ESS · entities | 0.871 | Latency p50 / p95 | 4.0 s / 6.6 s |
 | SSS · free text | 0.798 | Output tokens / s at saturation (chat traffic, 64 concurrent) | 2.1k |
 | Valid JSON | 98% | Engine cold → warm start (compile cache on PVC) | 110 s → 6 s |
 
 Best quality measured: **0.883 DES** with a vision-language model reading the page image plus the
-OCR text, at $0.146 per 1k documents ([experiment 04](experiments/project/04-vision/results/REPORT.md)).
+OCR text, at $0.129 per 1k documents ([experiment 04](experiments/project/04-vision/results/REPORT.md)).
 
 The trade-off in one picture: every served model on the same pipeline and load
 ([experiment 01](experiments/project/01-model-frontier/results/REPORT.md)).
@@ -37,7 +37,7 @@ The trade-off in one picture: every served model on the same pipeline and load
 
 | Domain | What it owns | Entry point |
 |---|---|---|
-| [`infra/`](infra/) | Bringing the platform up: GPU host (bare metal/WSL2), cluster add-ons, model-agnostic vLLM platform (Deployment, cache, gateway, policies), environment components, **Terraform for AWS EKS**, OpenAI-compatibility check | `make infra-host infra-cluster`, `make tf-validate`, `make api-check` |
+| [`infra/`](infra/) | Bringing the platform up: GPU host (bare metal/WSL2), cluster add-ons, model-agnostic vLLM platform (Deployment, cache, gateway, policies), environment components, **Terraform for GCP GKE**, OpenAI-compatibility check | `make infra-host infra-cluster`, `make tf-validate`, `make api-check` |
 | [`observability/`](observability/) | Prometheus, Grafana, DCGM exporter, Pushgateway; dashboards as code for **system health** and **product quality** | `make observability` |
 | [`project/`](project/) | The product: model choice and pipeline variants (as Kustomize Components), the extraction app, data prep (OCR), quality evaluation (EMS/ESS/SSS/DES) | `make project-build project-deploy` |
 | [`experiments/`](experiments/) | Project experiments (one change, both lenses) and serving benchmarks (capacity, tuning, resilience) | `make experiment EXP=…`, `make serving-bench` |
@@ -149,11 +149,11 @@ and reads GPU/serving metrics over the same window ([how](experiments/README.md)
 
 | Model | DES | EMS | ESS | SSS | docs/s | p95 (s) | GPU energy/doc | $/1k docs (est.) |
 |---|---|---|---|---|---|---|---|---|
-| Qwen2.5-0.5B FP16 | 0.442 | 0.264 | 0.787 | 0.580 | 6.30 | 3.8 | 30 J | 0.035 |
-| Qwen2.5-1.5B AWQ | 0.657 | 0.537 | 0.892 | 0.744 | 4.51 | 5.0 | 55 J | 0.050 |
-| Qwen2.5-1.5B FP16 | 0.592 | 0.435 | 0.909 | 0.694 | 3.86 | 5.7 | 80 J | 0.058 |
-| **Qwen2.5-3B AWQ** (prod) | **0.798** | 0.766 | 0.875 | 0.797 | 3.38 | 7.1 | 79 J | 0.066 |
-| Qwen2.5-7B AWQ | 0.832 | 0.759 | 0.972 | 0.890 | 2.12 | 11.2 | 146 J | 0.106 |
+| Qwen2.5-0.5B FP16 | 0.442 | 0.264 | 0.787 | 0.580 | 6.30 | 3.8 | 30 J | 0.031 |
+| Qwen2.5-1.5B AWQ | 0.657 | 0.537 | 0.892 | 0.744 | 4.51 | 5.0 | 55 J | 0.044 |
+| Qwen2.5-1.5B FP16 | 0.592 | 0.435 | 0.909 | 0.694 | 3.86 | 5.7 | 80 J | 0.051 |
+| **Qwen2.5-3B AWQ** (prod) | **0.798** | 0.766 | 0.875 | 0.797 | 3.38 | 7.1 | 79 J | 0.058 |
+| Qwen2.5-7B AWQ | 0.832 | 0.759 | 0.972 | 0.890 | 2.12 | 11.2 | 146 J | 0.093 |
 
 Smaller is faster and cheaper, and the score falls fast: 0.5B gives 1.9× the throughput of 3B at
 55% of its DES. 7B buys +0.034 DES (mostly entities and free text) for 0.63× the throughput and
@@ -166,9 +166,9 @@ The 7B model only fits at 80% of VRAM with 16 sequences, and needs the desktop t
 
 | Serving | DES | docs/s | p50 / p95 (s) | GPU util | GPU energy/doc | $/1k docs (est.) |
 |---|---|---|---|---|---|---|
-| 1 replica, `max-num-seqs` 8 | 0.656 | 3.57 | 8.7 / 10.4 | 92% | 82 J | 0.063 |
-| 1 replica, `max-num-seqs` 64 | 0.658 | **6.20** | 4.7 / 7.4 | 61% | **32 J** | **0.036** |
-| 2 replicas, time-sliced GPU | 0.658 | 4.11 | 7.1 / 10.9 | 84% | 63 J | 0.054 |
+| 1 replica, `max-num-seqs` 8 | 0.656 | 3.57 | 8.7 / 10.4 | 92% | 82 J | 0.055 |
+| 1 replica, `max-num-seqs` 64 | 0.658 | **6.20** | 4.7 / 7.4 | 61% | **32 J** | **0.032** |
+| 2 replicas, time-sliced GPU | 0.658 | 4.11 | 7.1 / 10.9 | 84% | 63 J | 0.048 |
 
 Infra-only changes move throughput 1.7× and leave quality untouched (±0.002). A larger batch
 ceiling is the cheapest win: the GPU does the same work in fewer, fuller steps. Two replicas
@@ -197,24 +197,24 @@ the pipeline decides what reaches the model. Image resolution is capped with vLL
 
 | Variant | Input to the model | DES | EMS | ESS | SSS | docs/s | p95 (s) | GPU energy/doc | $/1k docs (est.) |
 |---|---|---|---|---|---|---|---|---|---|
-| **text 3B** (prod) | OCR text (`columns`) | 0.798 | 0.767 | 0.871 | 0.798 | 3.62 | 6.6 | 70 J | **0.062** |
-| VL 3B | OCR text (`columns`) | 0.764 | 0.692 | 0.904 | 0.822 | 4.12 | 5.8 | 75 J | 0.054 |
-| VL 3B | image, ≤ 768 visual tokens | 0.627 | 0.518 | 0.773 | 0.819 | 1.79 | 25.2 | 174 J | 0.125 |
-| VL 3B | image, ≤ 1280 visual tokens | 0.728 | 0.636 | 0.859 | 0.881 | 1.56 | 31.5 | 199 J | 0.144 |
-| VL 3B | image, full 1240×1754 (~2.8k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.238 |
-| VL 3B | **image (≤ 1280 visual tokens) + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.146 |
+| **text 3B** (prod) | OCR text (`columns`) | 0.798 | 0.767 | 0.871 | 0.798 | 3.62 | 6.6 | 70 J | **0.054** |
+| VL 3B | OCR text (`columns`) | 0.764 | 0.692 | 0.904 | 0.822 | 4.12 | 5.8 | 75 J | 0.048 |
+| VL 3B | image, ≤ 768 visual tokens | 0.627 | 0.518 | 0.773 | 0.819 | 1.79 | 25.2 | 174 J | 0.110 |
+| VL 3B | image, ≤ 1280 visual tokens | 0.728 | 0.636 | 0.859 | 0.881 | 1.56 | 31.5 | 199 J | 0.126 |
+| VL 3B | image, full 1240×1754 (~2.8k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.209 |
+| VL 3B | **image (≤ 1280 visual tokens) + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.129 |
 
 - **The best quality of the project comes from giving the model both views.** Image + OCR text
   reaches 0.883 DES (+0.085 over production, above the 7B text model's 0.832) at 2.4× the cost per
   document and ~2.3× the p95 latency. The image fixes what OCR loses (layout, which party is
   which, glued words); the OCR text gives exact characters for codes and amounts.
 - **Resolution is a direct quality ↔ cost dial.** Image-only DES goes 0.63 → 0.73 → 0.86 as the
-  visual-token budget grows, and cost per document goes 0.125 → 0.144 → 0.238. At low resolution
+  visual-token budget grows, and cost per 1k documents goes $0.110 → $0.126 → $0.209. At low resolution
   the model cannot read 7 pt digits and often loops until the 2048-token cap (81 and 52 truncated
   answers at the two lower caps, 16 at full resolution), which is also what drives their p95.
 - **The VL model is not a better text model.** On OCR text alone it scores lower on exact fields
   (0.69 vs 0.77) and higher on entities; it is slightly cheaper because it writes shorter answers.
-- **Decision:** production stays on the text model at $0.062 per 1k documents. Image + OCR is the
+- **Decision:** production stays on the text model at $0.054 per 1k documents. Image + OCR is the
   quality tier: worth it for a second pass on documents with low-confidence fields, or for a
   customer who pays for accuracy; the cost model above prices that choice per document.
 - **Two incidents on the way** (D-024): a reordered prompt sentence made the text model answer `{}`
@@ -251,16 +251,17 @@ Generic chat traffic (ShareGPT) on the raw OpenAI API — [full tables](experime
 
 ### Cost estimate
 
-Measured throughput priced at on-demand list prices (us-east-1, checked 2026-11-27): AWS g6.xlarge
-(1× L4) $0.805/h, g5.xlarge (1× A10G) $1.006/h. Formula: $ per 1k documents = $/h ÷ 3600 × (1 ÷ docs/s) × 1000; one model
+Measured throughput priced at the on-demand list price of the cloud target
+([infra/terraform/gcp-gke](infra/terraform/gcp-gke/README.md)): GCP `g2-standard-4` (1× NVIDIA L4
+24 GB), us-central1, $0.7068/h (checked 2026-11-28). Formula: $ per 1k documents = $/h ÷ 3600 × (1 ÷ docs/s) × 1000; one model
 owns the GPU, so GPU-seconds per document is the inverse of throughput.
 
 | Basis | Throughput | $ per 1M output tokens (L4) | $ per 1k documents (L4) |
 |---|---|---|---|
-| Chat traffic at saturation (3B AWQ) | 2,115 tok/s | $0.106 | — |
-| Invoice extraction, production config (exp. 04 re-run) | 3.62 docs/s | — | $0.062 |
-| Invoice extraction, vision image + OCR (exp. 04, best quality) | 1.53 docs/s | — | $0.146 |
-| Invoice extraction, best serving config (1.5B AWQ, batch 64) | 6.20 docs/s | — | $0.036 |
+| Chat traffic at saturation (3B AWQ) | 2,115 tok/s | $0.093 | — |
+| Invoice extraction, production config (exp. 04 re-run) | 3.62 docs/s | — | $0.054 |
+| Invoice extraction, vision image + OCR (exp. 04, best quality) | 1.53 docs/s | — | $0.129 |
+| Invoice extraction, best serving config (1.5B AWQ, batch 64) | 6.20 docs/s | — | $0.032 |
 
 Assumptions: the cloud GPU sustains the throughput measured on the RTX 3080 (it will not: decode is
 memory-bandwidth-bound and an L4 has ~300 GB/s vs ~760 GB/s, so expect *lower* throughput and higher
@@ -279,11 +280,11 @@ Grafana shows both lenses on one timeline, with every experiment run as an annot
 ## What I would change for real multi-node production
 
 - **GPU node pools, one replica per GPU** (`project/deploy/overlays/cloud-gpu-pool`,
-  `infra/terraform/aws-eks`): KEDA 2..8 replicas on queue depth, cluster autoscaler (or Karpenter)
-  adds `g6` nodes for pending pods; RWX (EFS) or a pre-baked AMI/image for weights so a new node
-  serves in seconds, not minutes.
+  `infra/terraform/gcp-gke`): KEDA 2..8 replicas on queue depth, the GKE cluster autoscaler adds
+  `g2-standard-4` (L4) nodes for pending pods; RWX (Filestore) or a pre-loaded disk image /
+  Hyperdisk ML volume for weights so a new node serves in seconds, not minutes.
 - **Tensor parallelism** for models that don't fit one GPU: `tensor-parallel-size: N` on a
-  multi-GPU node (e.g. `g6.12xlarge`, 4× L4) requesting `nvidia.com/gpu: N`; pipeline parallelism or
+  multi-GPU node (e.g. `g2-standard-48`, 4× L4) requesting `nvidia.com/gpu: N`; pipeline parallelism or
   multi-node (LeaderWorkerSet / KubeRay) only past one node. TP trades per-request latency for
   memory headroom; for a 3B model, data parallelism (more replicas) is the better use of GPUs.
 - **Model-aware routing**: replace nginx with Envoy/Gateway API + the Inference Extension to route

@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.6"
 
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.74"
+    google = {
+      source  = "hashicorp/google"
+      version = "~> 7.0"
     }
     # Only exercised when create_kubernetes_objects / install_helm_addons are
     # true; declared unconditionally because providers cannot be optional.
@@ -18,11 +18,9 @@ terraform {
     }
   }
 
-  # Local state by default. For a shared environment add an S3 backend, e.g.:
-  # backend "s3" {
-  #   bucket       = "<state-bucket>"
-  #   key          = "gpu-llm-serving/aws-eks.tfstate"
-  #   region       = "us-east-1"
-  #   use_lockfile = true
+  # Local state by default. For a shared environment add a GCS backend, e.g.:
+  # backend "gcs" {
+  #   bucket = "<state-bucket>"
+  #   prefix = "gpu-llm-serving/gcp-gke"
   # }
 }

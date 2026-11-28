@@ -1,7 +1,7 @@
 # Model weights + vLLM compile cache live on a PVC so a pod restart never
 # re-downloads weights and reuses the torch.compile / CUDA graph cache
 # (cuts cold start substantially). On a cloud node pool this would be a
-# ReadWriteMany volume (EFS/Filestore) or a pre-baked node image.
+# ReadWriteMany volume (Filestore) or a pre-baked node image.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
