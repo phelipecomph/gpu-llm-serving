@@ -75,6 +75,9 @@ def set_gpu_sharing(mode: str):
     raise SystemExit(f"device plugin did not switch to {mode}")
 
 
+PROBE_PNG = "iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAAAAACN7WTCAAAAJElEQVR4nO3LMQ0AAAwDoPo33VpYdsNP+hRRFEVRFEVRFMWbASLRNHVuuBRQAAAAAElFTkSuQmCC"  # 56x56 white
+
+
 def deploy(variant_dir: Path, key: str, gpu_sharing: str = "exclusive"):
     print(f"  deploy {variant_dir.relative_to(ROOT)}", flush=True)
     set_gpu_sharing(gpu_sharing)
@@ -86,7 +89,8 @@ def deploy(variant_dir: Path, key: str, gpu_sharing: str = "exclusive"):
     sh(K + ["rollout", "status", "deploy/vllm", "--timeout=15m"])
     sh(K + ["rollout", "status", "deploy/doc-extractor", "--timeout=5m"])
     # Ready is not routable yet (gateway re-resolves DNS every few seconds).
-    probe = {"document_id": "probe", "text": "TOTAL 1.000"}
+    # A tiny white PNG keeps the probe valid for the image input modes too.
+    probe = {"document_id": "probe", "text": "TOTAL 1.000", "image": PROBE_PNG}
     deadline = time.time() + 300
     while time.time() < deadline:
         try:
@@ -146,13 +150,14 @@ def run_variant(exp_dir: Path, spec: dict, v: dict, key: str, skip_deploy: bool)
         deploy(exp_dir / v["kustomize"], key, v.get("gpu_sharing", "exclusive"))
 
     ev = spec.get("eval", {})
+    img = ["--with-image"] if v.get("image", ev.get("image", False)) else []
     # Warm-up (CUDA graphs, prefix cache, connection pools) outside the window.
     sh([str(ROOT / "project/eval/run_eval.py"), "--split", "validation", "--limit", "8",
-        "--concurrency", "8", "--out", str(out / "warmup.json")], env={**os.environ, "GATEWAY_API_KEY": key})
+        "--concurrency", "8", "--out", str(out / "warmup.json"), *img], env={**os.environ, "GATEWAY_API_KEY": key})
     time.sleep(5)
     t0 = time.time()
     print(sh([str(ROOT / "project/eval/run_eval.py"), "--split", ev.get("split", "all"),
-              "--concurrency", str(ev.get("concurrency", 16)), "--out", str(out / "eval.json")],
+              "--concurrency", str(ev.get("concurrency", 16)), "--out", str(out / "eval.json"), *img],
              env={**os.environ, "GATEWAY_API_KEY": key}).strip(), flush=True)
     t1 = time.time()
     time.sleep(10)  # let the last scrape land

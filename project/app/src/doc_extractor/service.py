@@ -13,8 +13,8 @@ from pydantic import ValidationError
 
 from . import metrics as m
 from .preprocess import PREPROCESSORS
-from .prompt import SYSTEM, parse_json, user_message
-from .schema import INVOICE_JSON_SCHEMA, ExtractRequest, ExtractResponse, Invoice
+from .prompt import SYSTEMS, parse_json, user_content
+from .schema import GUIDED_JSON_SCHEMA, ExtractRequest, ExtractResponse, Invoice
 
 log = logging.getLogger("doc_extractor")
 
@@ -27,6 +27,10 @@ class Settings:
         self.guided = os.environ.get("GUIDED_DECODING", "true").lower() == "true"
         self.max_tokens = int(os.environ.get("MAX_TOKENS", "2048"))
         self.timeout_s = float(os.environ.get("LLM_TIMEOUT_S", "120"))
+        # text: OCR words only; image: page image only (VLM); image+text: both.
+        self.input_mode = os.environ.get("INPUT_MODE", "text")
+        if self.input_mode not in SYSTEMS:
+            raise ValueError(f"INPUT_MODE must be one of {list(SYSTEMS)}")
         if self.preprocess not in PREPROCESSORS:
             raise ValueError(f"PREPROCESS must be one of {list(PREPROCESSORS)}")
 
@@ -49,7 +53,14 @@ async def _model(app: FastAPI) -> str:
         r = await app.state.client.get("/models")
         r.raise_for_status()
         s.llm_model = r.json()["data"][0]["id"]
-        m.PIPELINE.info({"model": s.llm_model, "preprocess": s.preprocess, "guided": str(s.guided).lower()})
+        m.PIPELINE.info(
+            {
+                "model": s.llm_model,
+                "preprocess": s.preprocess,
+                "guided": str(s.guided).lower(),
+                "input": s.input_mode,
+            }
+        )
     return s.llm_model
 
 
@@ -87,28 +98,41 @@ async def prom_metrics():
 async def extract(req: ExtractRequest) -> ExtractResponse:
     s: Settings = app.state.settings
     t0 = time.perf_counter()
-    if req.text is not None:
-        text = req.text
-    elif req.words is not None:
-        text = PREPROCESSORS[s.preprocess](req.words)
-    else:
-        raise HTTPException(422, "provide `words` or `text`")
+    mode = s.input_mode
+    text = None
+    if mode != "image":
+        if req.text is not None:
+            text = req.text
+        elif req.words is not None:
+            text = PREPROCESSORS[s.preprocess](req.words)
+        else:
+            raise HTTPException(422, "provide `words` or `text`")
+        m.INPUT_CHARS.observe(len(text))
+    if mode != "text" and not req.image:
+        raise HTTPException(422, f"input mode {mode} needs `image`")
     t1 = time.perf_counter()
-    m.INPUT_CHARS.observe(len(text))
 
     body = {
         "model": await _model(app),
         "temperature": 0,
         "max_tokens": s.max_tokens,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user_message(text)}],
+        "messages": [
+            {"role": "system", "content": SYSTEMS[mode]},
+            {"role": "user", "content": user_content(mode, text, req.image)},
+        ],
     }
     if s.guided:
         # vLLM structured outputs: decoding is constrained to the JSON schema.
         body["response_format"] = {
             "type": "json_schema",
-            "json_schema": {"name": "invoice", "schema": INVOICE_JSON_SCHEMA},
+            "json_schema": {"name": "invoice", "schema": GUIDED_JSON_SCHEMA},
         }
-    pipeline = {"model": body["model"], "preprocess": s.preprocess, "guided": str(s.guided).lower()}
+    pipeline = {
+        "model": body["model"],
+        "preprocess": s.preprocess if mode != "image" else "none",
+        "guided": str(s.guided).lower(),
+        "input": mode,
+    }
     try:
         r = await app.state.client.post("/chat/completions", json=body)
         r.raise_for_status()
@@ -157,6 +181,24 @@ async def extract(req: ExtractRequest) -> ExtractResponse:
             pipeline=pipeline,
         )
 
+    if (
+        not invoice.items
+        and not any(invoice.header.model_dump().values())
+        and not any(invoice.summary.model_dump().values())
+    ):
+        # Valid against the schema (every field is optional) but says nothing: guided decoding
+        # lets a model close the object at once. Counted apart so a dashboard sees it.
+        m.REQUESTS.labels("empty").inc()
+        return ExtractResponse(
+            document_id=req.document_id,
+            fields=invoice,
+            valid_json=True,
+            schema_valid=True,
+            error="empty",
+            usage=usage,
+            timings_ms=timings,
+            pipeline=pipeline,
+        )
     m.REQUESTS.labels("ok").inc()
     m.ITEMS.observe(len(invoice.items))
     for f in ("invoice_no", "invoice_date", "seller_name", "client_name"):

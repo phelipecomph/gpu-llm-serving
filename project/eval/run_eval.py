@@ -5,14 +5,15 @@
 # ///
 """Offline quality evaluation of the deployed extraction pipeline.
 
-Sends every invoice (cached OCR words) through the gateway (`/v1/extract`, the same path a
+Sends every invoice (cached OCR words, plus the page image with --with-image) through the gateway (`/v1/extract`, the same path a
 client uses), scores the answers against ground truth and records client-side
 latency and token usage.
 
-    project/eval/run_eval.py --out results.json [--split all] [--concurrency 16]
+    project/eval/run_eval.py --out results.json [--split all] [--concurrency 16] [--with-image]
 """
 import argparse
 import asyncio
+import base64
 import json
 import os
 import statistics
@@ -34,6 +35,9 @@ def pct(xs, q):
 
 async def run(args):
     docs = invoices.load(args.split, args.limit)
+    if args.with_image:
+        for d in docs:
+            d["image"] = base64.b64encode((invoices.IMAGES / f"{d['document_id']}.jpg").read_bytes()).decode()
     headers = {"Authorization": f"Bearer {os.environ['GATEWAY_API_KEY']}"}
     sem = asyncio.Semaphore(args.concurrency)
     results = []
@@ -43,7 +47,10 @@ async def run(args):
             async with sem:
                 t = time.perf_counter()
                 try:
-                    r = await c.post("/v1/extract", json={"document_id": doc["document_id"], "words": doc["words"]})
+                    req = {"document_id": doc["document_id"], "words": doc["words"]}
+                    if "image" in doc:
+                        req["image"] = doc["image"]
+                    r = await c.post("/v1/extract", json=req)
                     body = r.json() if r.status_code == 200 else {"error": f"http_{r.status_code}"}
                 except httpx.HTTPError as e:
                     body = {"error": type(e).__name__}
@@ -88,6 +95,7 @@ def main():
     ap.add_argument("--split", default="all", choices=["all", "train", "validation", "test"])
     ap.add_argument("--limit", type=int)
     ap.add_argument("--concurrency", type=int, default=16)
+    ap.add_argument("--with-image", action="store_true", help="also send the page image (vision pipelines)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = asyncio.run(run(a))

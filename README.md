@@ -98,7 +98,25 @@ make experiments                  # run the project experiments (results under e
 Grafana: http://localhost:3000 (dashboards *vLLM serving* and *Project — invoice extraction*) ·
 Prometheus: http://localhost:30090 · Gateway: http://localhost:8088.
 
-`make help` lists every target; `make validate` schema-checks all 21 kustomizations (incl. CRDs)
+### API
+
+The gateway exposes two surfaces under one API key:
+
+- **OpenAI-compatible API** (`/v1/models`, `/v1/chat/completions`, `/v1/completions`), served by
+  vLLM. Any OpenAI client works by pointing `base_url` at the gateway. `make api-check` verifies it
+  with the official `openai` Python SDK: model listing, chat, SSE streaming, structured outputs
+  (`response_format: json_schema`), completions, and a 401 for a wrong key.
+- **Product endpoint** `POST /v1/extract` (not part of the OpenAI spec): OCR words (and optionally
+  the page image) in, validated invoice JSON out. Internally the app calls vLLM through the same
+  OpenAI chat format, with the page as an `image_url` data URL in the vision modes.
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://localhost:8088/v1", api_key="<GATEWAY_API_KEY>")
+client.chat.completions.create(model="qwen2.5-3b-instruct", messages=[{"role": "user", "content": "hi"}])
+```
+
+`make help` lists every target; `make validate` schema-checks all 27 kustomizations (incl. CRDs)
 and the Terraform without a cluster.
 
 ## Results
@@ -163,6 +181,40 @@ The largest quality gain of the project, at no throughput cost. Rebuilding visua
 boxes doubles DES; un-interleaving the side-by-side Seller | Client block lifts entities from 0.68
 to 0.87, because row-wise text made the model swap the two parties. Repeat runs moved DES by
 ±0.002 and throughput by up to ~10%.
+
+**04 · Reading the page image (vision-language model)** — [report](experiments/project/04-vision/results/REPORT.md)
+
+Qwen2.5-VL-3B-Instruct-AWQ has the same 3B LLM size as production, so this compares input
+modality rather than model size. Every variant receives the same request (OCR words + page image);
+the pipeline decides what reaches the model. Image resolution is capped with vLLM's
+`--mm-processor-kwargs '{"max_pixels": N}'` (28×28 px per visual token).
+
+| Variant | Input to the model | DES | EMS | ESS | SSS | docs/s | p95 (s) | GPU energy/doc | $/1k docs (est.) |
+|---|---|---|---|---|---|---|---|---|---|
+| **text 3B** (prod) | OCR text (`columns`) | 0.798 | 0.767 | 0.871 | 0.798 | 3.62 | 6.6 | 70 J | **0.062** |
+| VL 3B | OCR text (`columns`) | 0.764 | 0.692 | 0.904 | 0.822 | 4.12 | 5.8 | 75 J | 0.054 |
+| VL 3B | image, ≤ 768 visual tokens | 0.627 | 0.518 | 0.773 | 0.819 | 1.79 | 25.2 | 174 J | 0.125 |
+| VL 3B | image, ≤ 1280 visual tokens | 0.728 | 0.636 | 0.859 | 0.881 | 1.56 | 31.5 | 199 J | 0.144 |
+| VL 3B | image, full 1240×1754 (~2.7k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.238 |
+| VL 3B | **image + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.146 |
+
+- **The best quality of the project comes from giving the model both views.** Image + OCR text
+  reaches 0.883 DES (+0.085 over production, above the 7B text model's 0.832) at 2.4× the cost per
+  document and ~2.3× the p95 latency. The image fixes what OCR loses (layout, which party is
+  which, glued words); the OCR text gives exact characters for codes and amounts.
+- **Resolution is a direct quality ↔ cost dial.** Image-only DES goes 0.63 → 0.73 → 0.86 as the
+  visual-token budget grows, and cost per document goes 0.125 → 0.144 → 0.238. At low resolution
+  the model cannot read 7 pt digits and often loops until the 2048-token cap (81 and 52 truncated
+  answers at the two lower caps, 16 at full resolution), which is also what drives their p95.
+- **The VL model is not a better text model.** On OCR text alone it scores lower on exact fields
+  (0.69 vs 0.77) and higher on entities; it is slightly cheaper because it writes shorter answers.
+- **Decision:** production stays on the text model at $0.062 per 1k documents. Image + OCR is the
+  quality tier: worth it for a second pass on documents with low-confidence fields, or for a
+  customer who pays for accuracy; the cost model above prices that choice per document.
+- **Two incidents on the way** (D-024): a reordered prompt sentence made the text model answer `{}`
+  on 29% of invoices, and the all-optional output schema let the VL model answer `{}` on 100% of
+  images. The guided schema now requires every key (values stay nullable), the text prompt is
+  pinned by a test, and an empty answer is its own metric outcome.
 
 ### Serving benchmarks (capacity, tuning, resilience)
 

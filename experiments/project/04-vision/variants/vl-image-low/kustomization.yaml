@@ -1,0 +1,12 @@
+# 04-vision / vl-image-low: VLM on the page image only, ~768 visual tokens
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../../infra/platform/base
+  - ../../../../../project/deploy/base
+components:
+  - ../../../../../infra/platform/components/env-local
+  - ../../../../../project/model/qwen2.5-vl-3b-awq
+  - ../../../../../project/pipeline/image-guided
+  - override

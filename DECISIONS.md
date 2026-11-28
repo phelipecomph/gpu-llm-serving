@@ -220,3 +220,27 @@ Format: decision, alternatives considered, why. Newest last.
   `--config <model config>` plus the flags under test (vLLM gives CLI flags precedence). A variant
   can no longer drift from the configuration it is compared against. The affected run was discarded
   and repeated.
+
+## D-024 — Vision input as a pipeline mode; guided schema must not accept `{}`
+
+- **Vision:** the app takes an optional page `image` (base64) and an `INPUT_MODE` from the
+  pipeline component: `text` (OCR words, production), `image` (page image only) or `image+text`
+  (both). The model is Qwen2.5-VL-3B-Instruct-AWQ: the same 3B LLM size as production, so
+  experiment 04 compares input modality, not model size. Image resolution is a vLLM flag
+  (`--mm-processor-kwargs '{"max_pixels": N}'`), varied with the D-023 override pattern. The eval
+  sends the image to every variant (text variants ignore it), so request size is the same across
+  variants.
+- **Incident 1 (prompt):** refactoring the system prompt into shared parts moved one sentence.
+  The 3B text model then answered `{}` on 141 of 485 invoices; DES fell from 0.798 to 0.558.
+  The text prompt is now byte-identical to the one experiments 01–03 used and a unit test pins
+  its hash: changing it is a model change and goes through an experiment.
+- **Incident 2 (schema):** the VL model answered `{}` on 63/485 invoices from OCR text and on
+  485/485 from the image, although it reads the image correctly when asked in free text. Root
+  cause: every key of the output schema was optional, so the grammar accepted `{}` and closing
+  the object at once was the most likely path.
+- **Decision:** guided decoding uses a copy of the schema in which every key is required (values
+  stay nullable); validation of the answer stays lenient. `{}` is no longer reachable. A
+  schema-valid but empty answer is also its own outcome (`extract_requests_total{outcome="empty"}`,
+  `error: "empty"`), so a regression of this kind shows on the dashboard instead of inside "ok".
+  The schema change applies to production too; its effect on the text model is measured by the
+  `text-3b` variant of experiment 04 (experiments 01–03 ran with the old schema).

@@ -31,6 +31,10 @@ addresses) + 0.15·SSS (embedding similarity: item descriptions).
    two-column blocks took DES from 0.37 to 0.80 at the same throughput.
 5. **Generic benchmarks did not predict task quality.** AWQ 1.5B scored higher than FP16 on the
    task (0.657 vs 0.592) while GSM8K ranked them the other way round.
+6. **Reading the page image buys the best quality, at a price.** A 3B vision-language model on
+   image + OCR text reached 0.883 DES (+0.085 over production, above the 7B text model) at 2.4× the
+   cost per document. Image-only quality follows resolution (0.63 → 0.86) and so does cost
+   (2× → 3.8× production). Production stays on text; image + OCR is the accuracy tier.
 
 ## Key decisions
 
@@ -43,6 +47,11 @@ addresses) + 0.15·SSS (embedding similarity: item descriptions).
   and truncated long invoices.
 - **Variants override only the flags under test**: a copied config once drifted and silently
   changed a variant; the per-field scores caught it.
+- **The guided schema requires every key**: with all keys optional, `{}` was a valid answer and the
+  models took it (29% of invoices after a one-sentence prompt reorder, 100% on images). Prompts are
+  pinned by a test; an empty answer is its own metric outcome.
+- **OpenAI-compatible edge**: the gateway serves vLLM's OpenAI API to any OpenAI client (verified
+  with the official SDK by `make api-check`) next to the product endpoint `/v1/extract`.
 - **Four domains** (infra / observability / project / experiments) with model and pipeline as
   Kustomize Components, so a variant is a composition and production is one more of them.
 
@@ -53,7 +62,9 @@ addresses) + 0.15·SSS (embedding similarity: item descriptions).
 - A single consumer GPU is enough to exercise the real control loops (scheduling, probes, drain,
   autoscaling signal, cache warm-up), but not to show capacity scaling; time-slicing is a demo of
   the loop, not of throughput.
-- The cheapest quality wins were in the data path (OCR layout), not in the model.
+- The cheapest quality wins were in the data path (OCR layout), not in the model; the largest one
+  was giving the model a second view of the same document (the image).
+- "Valid JSON" is not a quality signal: three regressions in this project produced valid JSON.
 
 ## Limitations and next steps
 

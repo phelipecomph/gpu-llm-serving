@@ -56,8 +56,15 @@ def test_extract_ok_and_guided_request(client):
     assert body["schema_valid"] and body["fields"]["summary"]["total_gross_worth"] == "$ 9,00"
     sent = json.loads(route.calls[0].request.content)
     assert sent["response_format"]["type"] == "json_schema"
+    schema = sent["response_format"]["json_schema"]["schema"]
+    assert schema["required"] == ["header", "items", "summary"]  # `{}` must not be a valid answer
     assert "TOTAL | 9.000" in sent["messages"][1]["content"]
-    assert body["pipeline"] == {"model": "test-model", "preprocess": "layout", "guided": "true"}
+    assert body["pipeline"] == {
+        "model": "test-model",
+        "preprocess": "layout",
+        "guided": "true",
+        "input": "text",
+    }
 
 
 @respx.mock
@@ -110,3 +117,37 @@ def test_truncated_generation_is_reported(client):
     respx.post(f"{BASE}/chat/completions").mock(return_value=resp)
     body = client.post("/v1/extract", json=DOC).json()
     assert body["error"] == "truncated" and body["valid_json"] is False
+
+
+@pytest.fixture
+def vision_client(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", BASE)
+    monkeypatch.setenv("LLM_MODEL", "test-vlm")
+    monkeypatch.setenv("PREPROCESS", "columns")
+    monkeypatch.setenv("INPUT_MODE", "image+text")
+    from doc_extractor.service import app
+
+    with TestClient(app) as c:
+        yield c
+
+
+@respx.mock
+def test_image_plus_text_sends_image_part(vision_client):
+    route = respx.post(f"{BASE}/chat/completions").mock(return_value=completion('{"header": {}}'))
+    r = vision_client.post("/v1/extract", json={**DOC, "image": "/9j/4AAQ"})
+    assert r.status_code == 200
+    content = json.loads(route.calls[0].request.content)["messages"][1]["content"]
+    assert content[0]["image_url"]["url"] == "data:image/jpeg;base64,/9j/4AAQ"
+    assert "TOTAL | 9.000" in content[1]["text"]
+    assert r.json()["pipeline"]["input"] == "image+text"
+
+
+def test_image_mode_requires_image(vision_client):
+    assert vision_client.post("/v1/extract", json=DOC).status_code == 422
+
+
+@respx.mock
+def test_empty_object_is_flagged(client):
+    respx.post(f"{BASE}/chat/completions").mock(return_value=completion("{}"))
+    body = client.post("/v1/extract", json=DOC).json()
+    assert body["schema_valid"] and body["error"] == "empty"

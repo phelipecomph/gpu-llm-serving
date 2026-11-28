@@ -1,0 +1,61 @@
+{
+ "experiment": "04-vision",
+ "variant": "vl-image-full",
+ "description": "VLM on the page image only, native 1240x1754 (~2.8k visual tokens)",
+ "pipeline": {
+  "model": "qwen2.5-vl-3b-instruct",
+  "preprocess": "none",
+  "guided": "true",
+  "input": "image"
+ },
+ "window": {
+  "start_unix": 1795873523.1030757,
+  "end_unix": 1795874048.3293748
+ },
+ "documents": 485,
+ "DES": 0.857276189989341,
+ "EMS": 0.7961411141418421,
+ "ESS": 0.9466383371884048,
+ "SSS": 0.952879581380897,
+ "json_valid_rate": 0.9670103092783505,
+ "schema_valid_rate": 0.9670103092783505,
+ "items_precision": 0.9879518072289156,
+ "items_recall": 0.9464847848898216,
+ "by_field": {
+  "header.client_address": 0.9444,
+  "header.client_name": 0.9609,
+  "header.client_tax_id": 0.9443,
+  "header.iban": 0.6784,
+  "header.invoice_date": 0.8866,
+  "header.invoice_no": 0.8099,
+  "header.seller_address": 0.9232,
+  "header.seller_name": 0.958,
+  "header.seller_tax_id": 0.9421,
+  "items.gross_worth": 0.8694,
+  "items.net_price": 0.7381,
+  "items.net_worth": 0.8283,
+  "items.quantity": 0.8712,
+  "items.vat": 0.84,
+  "summary.total_gross_worth": 0.3822,
+  "summary.total_net_worth": 0.374,
+  "summary.total_vat": 0.374
+ },
+ "docs_per_s": 0.9405608615067104,
+ "output_tok_s_client": 476.8294493704854,
+ "latency_p50_s": 15.173060165994684,
+ "latency_p95_s": 26.716892978991382,
+ "prompt_tokens_per_doc": 3003,
+ "output_tokens_per_doc": 506.96288659793817,
+ "errors": {
+  "truncated": 16
+ },
+ "gpu_util_avg_pct": 98.0,
+ "gpu_power_avg_w": 315.46370476190475,
+ "gpu_mem_used_max_mib": 7150.0,
+ "gpu_temp_max_c": 81.0,
+ "kv_cache_usage_max": 0.886339937434828,
+ "vllm_ttft_p95_s": 3.1964824104694514,
+ "vllm_output_tok_s_avg": 464.8933004698413,
+ "energy_j_per_doc": 335.3995660169771,
+ "usd_per_1k_docs": 0.23774230915041725
+}

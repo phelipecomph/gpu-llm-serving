@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 OCR = Path(__file__).resolve().parents[2] / "data" / "invoices" / "ocr.jsonl"
+IMAGES = OCR.parent / "images"  # project/data/export_images.py
 
 # Field kinds -> scoring family.
 EXACT_HEADER = ("invoice_no", "invoice_date", "seller_tax_id", "client_tax_id", "iban")

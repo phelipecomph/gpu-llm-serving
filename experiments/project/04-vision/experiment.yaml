@@ -1,0 +1,29 @@
+name: 04-vision
+question: Can a vision-language model read the invoice image directly instead of OCR text, and what do image resolution and
+  OCR assistance cost in throughput?
+changes: 'Input modality and model: production text LLM (Qwen2.5-3B AWQ on OCR text) vs a vision-language model of the
+  same LLM size (Qwen2.5-VL-3B AWQ) on OCR text only, on the page image at three resolution caps, and on image + OCR
+  text. Guided JSON everywhere.'
+eval:
+  split: all
+  concurrency: 16
+  image: true
+variants:
+- name: text-3b
+  description: Production text LLM on column-aware OCR text
+  kustomize: variants/text-3b
+- name: vl-text
+  description: VLM on the same OCR text, no image (isolates the model change)
+  kustomize: variants/vl-text
+- name: vl-image-low
+  description: VLM on the page image only, max ~768 visual tokens
+  kustomize: variants/vl-image-low
+- name: vl-image
+  description: VLM on the page image only, max ~1280 visual tokens
+  kustomize: variants/vl-image
+- name: vl-image-full
+  description: VLM on the page image only, native 1240x1754 (~2.8k visual tokens)
+  kustomize: variants/vl-image-full
+- name: vl-image-ocr
+  description: VLM on the page image (~1280 tokens) + column-aware OCR text
+  kustomize: variants/vl-image-ocr

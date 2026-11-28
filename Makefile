@@ -11,7 +11,7 @@ export KUBECONFIG
 KUBECTL    := kubectl --kubeconfig $(KUBECONFIG)
 NS         := llm-serving
 OVERLAY    ?= project/deploy/overlays/local
-APP_IMAGE  := localhost:5000/doc-extractor:0.4.0
+APP_IMAGE  := localhost:5000/doc-extractor:0.5.2
 EXP        ?= experiments/project/01-model-frontier
 CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
 
@@ -20,7 +20,7 @@ export
 
 .DEFAULT_GOAL := help
 .PHONY: help up infra-host infra-cluster observability project-data project-build project-test \
-        secrets project-deploy wait smoke status experiment experiments serving-bench charts \
+        secrets project-deploy wait smoke api-check status experiment experiments serving-bench charts \
         validate tf-validate down
 
 help: ## List targets
@@ -46,6 +46,7 @@ observability: ## Prometheus/Grafana, Pushgateway, DCGM exporter, dashboards
 project-data: ## Download invoices + run OCR once (cached in data/)
 	uvx --from 'huggingface_hub[cli]' hf download katanaml-org/invoices-donut-data-v1 --repo-type dataset --local-dir data/invoices
 	project/data/prepare_invoices.py
+	project/data/export_images.py
 
 project-test: ## Unit tests: app (local + inside the Docker image) and scoring
 	cd project/app && uv run ruff check . && uv run pytest -q
@@ -80,6 +81,9 @@ smoke: ## One extraction through the gateway
 	  -H 'Content-Type: application/json' \
 	  -d '{"document_id":"smoke","text":"Invoice no: 123\nSeller: ACME Ltd 1 Main St Springfield, IL 62701\nTotal $$ 10,00"}' \
 	  | python3 -m json.tool
+
+api-check: ## Verify the gateway with the official OpenAI SDK (models, chat, SSE, json_schema, auth)
+	GATEWAY_API_KEY="$(GATEWAY_API_KEY)" infra/tools/check_openai_compat.py
 
 status:
 	$(KUBECTL) -n $(NS) get pods,svc,pvc -o wide

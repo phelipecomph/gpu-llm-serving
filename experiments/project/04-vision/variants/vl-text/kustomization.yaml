@@ -1,0 +1,11 @@
+# 04-vision / vl-text: VLM on the same OCR text, no image (isolates the model change)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-serving
+resources:
+  - ../../../../../infra/platform/base
+  - ../../../../../project/deploy/base
+components:
+  - ../../../../../infra/platform/components/env-local
+  - ../../../../../project/model/qwen2.5-vl-3b-awq
+  - ../../../../../project/pipeline/columns-guided

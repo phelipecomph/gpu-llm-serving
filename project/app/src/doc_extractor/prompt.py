@@ -3,11 +3,12 @@
 import json
 import re
 
-SYSTEM = (
-    "You extract structured data from the OCR text of an invoice. "
+_COPY = (
     "Copy values exactly as printed: keep currency symbols, separators and date formats; "
     "do not reformat numbers. "
-    "In the OCR text, ' | ' marks a gap between printed columns; it is never part of a value. "
+)
+_OCR_NOTE = "In the OCR text, ' | ' marks a gap between printed columns; it is never part of a value. "
+_RULES = (
     "Fix only obvious OCR spacing (e.g. words glued together) in names, addresses and descriptions. "
     "Item descriptions may wrap over several lines: join them into one string. "
     "Item quantity is the number only (e.g. 2,00), without the unit of measure (e.g. each). "
@@ -19,9 +20,40 @@ SYSTEM = (
     '"summary" {total_net_worth, total_vat, total_gross_worth}.'
 )
 
+# One system prompt per input mode; the extraction rules are shared. The text prompt is
+# byte-identical to the one every earlier experiment ran with: moving one sentence made the 3B
+# model answer `{}` on 29% of invoices (DECISIONS.md D-024), so prompts are versioned like code.
+SYSTEMS = {
+    "text": "You extract structured data from the OCR text of an invoice. " + _COPY + _OCR_NOTE + _RULES,
+    "image": "You extract structured data from an image of an invoice. " + _COPY + _RULES,
+    "image+text": (
+        "You extract structured data from an image of an invoice. Its OCR text is also given: "
+        "use it to read characters exactly, and the image to see the layout. " + _COPY + _OCR_NOTE + _RULES
+    ),
+}
+SYSTEM = SYSTEMS["text"]
+
 
 def user_message(text: str) -> str:
     return f"Invoice OCR text:\n<<<\n{text}\n>>>"
+
+
+def user_content(mode: str, text: str | None, image_b64: str | None) -> str | list[dict]:
+    """OpenAI chat `content` for the input mode: a string, or image (+ text) parts."""
+    if mode == "text":
+        return user_message(text or "")
+    parts: list[dict] = [{"type": "image_url", "image_url": {"url": _data_url(image_b64 or "")}}]
+    parts.append(
+        {"type": "text", "text": user_message(text) if mode == "image+text" else "Extract the invoice."}
+    )
+    return parts
+
+
+def _data_url(b64: str) -> str:
+    if b64.startswith("data:"):
+        return b64
+    mime = "image/png" if b64.startswith("iVBOR") else "image/jpeg"
+    return f"data:{mime};base64,{b64}"
 
 
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.S)

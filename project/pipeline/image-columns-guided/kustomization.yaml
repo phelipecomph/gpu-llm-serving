@@ -1,0 +1,9 @@
+# Pipeline variant: page image + column-aware OCR text (needs a vision-language model), guided JSON
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - name: pipeline-config
+    literals:
+      - INPUT_MODE=image+text
+      - PREPROCESS=columns
+      - GUIDED_DECODING=true

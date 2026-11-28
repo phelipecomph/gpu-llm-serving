@@ -45,6 +45,34 @@ class Invoice(BaseModel):
 INVOICE_JSON_SCHEMA = Invoice.model_json_schema()
 
 
+def _require_all_keys(schema: dict) -> dict:
+    """Copy of `schema` where every object lists all its properties as required.
+
+    Values stay nullable. For guided decoding only: with every key optional the grammar
+    accepts `{}`, and the models took that exit on 29% (3B text) to 100% (VL, image only) of
+    invoices (DECISIONS.md D-024). Validation of the answer stays lenient.
+    """
+    import copy
+
+    out = copy.deepcopy(schema)
+
+    def visit(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object" and "properties" in node:
+                node["required"] = list(node["properties"])
+            for v in node.values():
+                visit(v)
+        elif isinstance(node, list):
+            for v in node:
+                visit(v)
+
+    visit(out)
+    return out
+
+
+GUIDED_JSON_SCHEMA = _require_all_keys(INVOICE_JSON_SCHEMA)
+
+
 class Word(BaseModel):
     """One OCR token with its quadrilateral (pixel coordinates)."""
 
@@ -56,6 +84,7 @@ class ExtractRequest(BaseModel):
     document_id: str | None = None
     words: list[Word] | None = None
     text: str | None = Field(default=None, description="Pre-rendered OCR text (skips preprocessing)")
+    image: str | None = Field(default=None, description="Page image, base64 JPEG/PNG (vision input modes)")
 
 
 class ExtractResponse(BaseModel):

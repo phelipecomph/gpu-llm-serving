@@ -1,0 +1,9 @@
+# Pipeline variant: page image only (needs a vision-language model), JSON-schema guided decoding
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+configMapGenerator:
+  - name: pipeline-config
+    literals:
+      - INPUT_MODE=image
+      - PREPROCESS=columns
+      - GUIDED_DECODING=true

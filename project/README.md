@@ -8,8 +8,8 @@ and how quality is measured.
 ```
 project/
   model/<name>/       Kustomize Components: one per model choice (vLLM config + model id)
-  pipeline/<name>/    Kustomize Components: pipeline knobs (preprocessing, guided decoding)
-  app/                doc-extractor service (FastAPI): OCR words -> text -> LLM -> JSON
+  pipeline/<name>/    Kustomize Components: pipeline knobs (input mode, preprocessing, guided decoding)
+  app/                doc-extractor service (FastAPI): OCR words (+ page image) -> LLM -> JSON
   deploy/             app manifests + overlays that compose platform + model + pipeline
   data/               dataset preparation (download + OCR, cached under data/)
   eval/               offline evaluation against ground truth (EMS/ESS/SSS/DES)
@@ -31,19 +31,28 @@ invoice image ──OCR──▶ words + boxes ──preprocess──▶ text �
   ` | ` so an item and its amounts stay on one line; `columns` additionally emits side-by-side
   blocks (the Seller | Client header) column by column, because row-wise text interleaves the
   two parties and the model mixes them up.
+- **Input mode** (`INPUT_MODE`, experiment 04): `text` sends the preprocessed OCR text
+  (production); `image` sends only the page image to a vision-language model; `image+text` sends
+  both. The image travels in the request as base64 and reaches vLLM as an OpenAI `image_url` data
+  URL. Each mode has its own system prompt built from shared rules; the production text prompt is
+  pinned by a hash test, because moving one sentence once cost 0.24 DES (DECISIONS.md D-024).
 - **Decoding**: with `GUIDED_DECODING=true` the request carries the JSON schema and vLLM
-  constrains generation to it (structured outputs); otherwise JSON is parsed from free text.
-- **Validation**: pydantic schema; blank strings are normalized to null.
+  constrains generation to it (structured outputs); otherwise JSON is parsed from free text. The
+  guided copy of the schema requires every key (values stay nullable): with all keys optional the
+  grammar accepted `{}`, and models took that exit.
+- **Validation**: pydantic schema; blank strings are normalized to null. A schema-valid answer
+  with no field at all is reported as `error: "empty"` and counted apart.
 
-The service exports online quality proxies (no ground truth in production): valid-output
-rate, null-field rates, items per document, tokens per document, latency per stage.
+The service exports online quality proxies (no ground truth in production): outcome rate
+(`ok`, `empty`, `truncated`, `invalid_json`, `schema_error`, `llm_error`), null-field rates, items per document, tokens per document, latency per stage.
 
 ## Data
 
 [katanaml-org/invoices-donut-data-v1](https://huggingface.co/datasets/katanaml-org/invoices-donut-data-v1)
 (MIT): 501 rendered invoices with ground-truth JSON. A few source labels are malformed (flat
 layout, missing blocks, a tax id where the client should be) and are excluded, not guessed.
-`make project-data` downloads and OCRs everything into `data/` (gitignored).
+`make project-data` downloads and OCRs everything into `data/` (gitignored), and exports the
+page images at the OCR resolution (1240×1754 JPEG) for the vision pipelines.
 
 Each invoice has a header (number, date, seller and client blocks side by side, tax ids, IBAN), an
 items table (description that may wrap over several lines, quantity, unit, net price, net worth,
