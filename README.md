@@ -2,7 +2,7 @@
 
 Production-style LLM serving on a GPU, end to end: **vLLM on Kubernetes** with GPU scheduling,
 a gateway, queue-depth autoscaling and full observability (vLLM + DCGM), serving a real
-document-processing product (**invoice field extraction** from OCR). Every change is run as an
+document-processing product (**invoice field extraction** from OCR, optionally from the page image). Every change is run as an
 experiment that measures **task quality and system cost on the same timeline**.
 
 Everything here was run on one machine (RTX 3080 10 GB, WSL2, k3s). All numbers are measured;
@@ -11,15 +11,21 @@ estimates are labeled as such. The one-page summary is in [REPORT.md](REPORT.md)
 ## Headline numbers
 
 Production configuration: **Qwen2.5-3B-Instruct-AWQ** on vLLM 0.34, `columns` OCR preprocessing,
-JSON-schema guided decoding; 485 invoices, 16 concurrent requests through the gateway.
+JSON-schema guided decoding; 485 invoices, 16 concurrent requests through the gateway. Latest
+measurement of production: the `text-3b` variant of experiment 04 (strict guided schema, D-024).
+Experiment 01 measured the same configuration with the earlier schema at the same DES and
+$0.066 per 1k documents (run-to-run variance).
 
 | Task quality | | System | |
 |---|---|---|---|
-| **DES** (consolidated) | **0.798** | Documents / s | 3.38 |
-| EMS · exact fields | 0.766 | Latency p50 / p95 | 4.4 s / 7.1 s |
-| ESS · entities | 0.875 | Output tokens / s at saturation (chat traffic, 64 concurrent) | 2.1k |
-| SSS · free text | 0.797 | Engine cold → warm start (compile cache on PVC) | 110 s → 6 s |
-| Valid JSON | 99% | Est. cost per 1k documents (L4 on-demand) | $0.066 |
+| **DES** (consolidated) | **0.798** | Est. cost per 1k documents (L4 on-demand) | **$0.062** |
+| EMS · exact fields | 0.767 | Documents / s | 3.62 |
+| ESS · entities | 0.871 | Latency p50 / p95 | 4.0 s / 6.6 s |
+| SSS · free text | 0.798 | Output tokens / s at saturation (chat traffic, 64 concurrent) | 2.1k |
+| Valid JSON | 98% | Engine cold → warm start (compile cache on PVC) | 110 s → 6 s |
+
+Best quality measured: **0.883 DES** with a vision-language model reading the page image plus the
+OCR text, at $0.146 per 1k documents ([experiment 04](experiments/project/04-vision/results/REPORT.md)).
 
 The trade-off in one picture: every served model on the same pipeline and load
 ([experiment 01](experiments/project/01-model-frontier/results/REPORT.md)).
@@ -31,7 +37,7 @@ The trade-off in one picture: every served model on the same pipeline and load
 
 | Domain | What it owns | Entry point |
 |---|---|---|
-| [`infra/`](infra/) | Bringing the platform up: GPU host (bare metal/WSL2), cluster add-ons, model-agnostic vLLM platform (Deployment, cache, gateway, policies), environment components, **Terraform for AWS EKS** | `make infra-host infra-cluster`, `make tf-validate` |
+| [`infra/`](infra/) | Bringing the platform up: GPU host (bare metal/WSL2), cluster add-ons, model-agnostic vLLM platform (Deployment, cache, gateway, policies), environment components, **Terraform for AWS EKS**, OpenAI-compatibility check | `make infra-host infra-cluster`, `make tf-validate`, `make api-check` |
 | [`observability/`](observability/) | Prometheus, Grafana, DCGM exporter, Pushgateway; dashboards as code for **system health** and **product quality** | `make observability` |
 | [`project/`](project/) | The product: model choice and pipeline variants (as Kustomize Components), the extraction app, data prep (OCR), quality evaluation (EMS/ESS/SSS/DES) | `make project-build project-deploy` |
 | [`experiments/`](experiments/) | Project experiments (one change, both lenses) and serving benchmarks (capacity, tuning, resilience) | `make experiment EXP=…`, `make serving-bench` |
@@ -50,11 +56,11 @@ The same flow as a Mermaid diagram:
 
 ```mermaid
 flowchart LR
-  client([client]) -->|"Bearer key\n/v1/extract · /v1/chat"| gw
+  client([client]) -->|"Bearer key\n/v1/extract · /v1/* (OpenAI API)"| gw
 
   subgraph k3s["Kubernetes (k3s) — namespace llm-serving"]
     gw["gateway (nginx ×2)\nauth · per-key rate limit\nSSE · least_conn over pods"]
-    app["doc-extractor ×2\nOCR words → columns/layout text\n→ guided JSON → validate"]
+    app["doc-extractor ×2\nOCR words → columns text (+ page image:\nINPUT_MODE text | image | image+text)\n→ guided JSON → validate"]
     subgraph gpu["GPU node — nvidia.com/gpu"]
       vllm["vLLM v0.34\nQwen2.5-3B-Instruct-AWQ\nprefix cache · guided decoding"]
     end
@@ -62,7 +68,7 @@ flowchart LR
     job["model-prefetch Job"]
     keda["KEDA ScaledObject\nnum_requests_waiting"]
     gw -->|/v1/extract| app
-    gw -->|/v1/chat| vllm
+    gw -->|/v1/* OpenAI API| vllm
     app -->|OpenAI API| vllm
     job --> pvc --> vllm
     keda -. scales .-> vllm
@@ -195,8 +201,8 @@ the pipeline decides what reaches the model. Image resolution is capped with vLL
 | VL 3B | OCR text (`columns`) | 0.764 | 0.692 | 0.904 | 0.822 | 4.12 | 5.8 | 75 J | 0.054 |
 | VL 3B | image, ≤ 768 visual tokens | 0.627 | 0.518 | 0.773 | 0.819 | 1.79 | 25.2 | 174 J | 0.125 |
 | VL 3B | image, ≤ 1280 visual tokens | 0.728 | 0.636 | 0.859 | 0.881 | 1.56 | 31.5 | 199 J | 0.144 |
-| VL 3B | image, full 1240×1754 (~2.7k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.238 |
-| VL 3B | **image + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.146 |
+| VL 3B | image, full 1240×1754 (~2.8k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.238 |
+| VL 3B | **image (≤ 1280 visual tokens) + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.146 |
 
 - **The best quality of the project comes from giving the model both views.** Image + OCR text
   reaches 0.883 DES (+0.085 over production, above the 7B text model's 0.832) at 2.4× the cost per
@@ -246,12 +252,14 @@ Generic chat traffic (ShareGPT) on the raw OpenAI API — [full tables](experime
 ### Cost estimate
 
 Measured throughput priced at on-demand list prices (us-east-1, checked 2026-11-27): AWS g6.xlarge
-(1× L4) $0.805/h, g5.xlarge (1× A10G) $1.006/h.
+(1× L4) $0.805/h, g5.xlarge (1× A10G) $1.006/h. Formula: $ per 1k documents = $/h ÷ 3600 × (1 ÷ docs/s) × 1000; one model
+owns the GPU, so GPU-seconds per document is the inverse of throughput.
 
 | Basis | Throughput | $ per 1M output tokens (L4) | $ per 1k documents (L4) |
 |---|---|---|---|
 | Chat traffic at saturation (3B AWQ) | 2,115 tok/s | $0.106 | — |
-| Invoice extraction, production config | 3.38 docs/s | — | $0.066 |
+| Invoice extraction, production config (exp. 04 re-run) | 3.62 docs/s | — | $0.062 |
+| Invoice extraction, vision image + OCR (exp. 04, best quality) | 1.53 docs/s | — | $0.146 |
 | Invoice extraction, best serving config (1.5B AWQ, batch 64) | 6.20 docs/s | — | $0.036 |
 
 Assumptions: the cloud GPU sustains the throughput measured on the RTX 3080 (it will not: decode is
@@ -304,3 +312,9 @@ Grafana shows both lenses on one timeline, with every experiment run as an annot
   GPU (see the cost section for the assumptions).
 - **Dataset**: synthetic-looking rendered invoices (MIT) with a few noisy labels; quality numbers
   compare variants fairly but are not a benchmark claim.
+- **Schema change between experiments:** 01–03 ran with the earlier guided schema (all keys
+  optional); 04 introduced the strict one (D-024) and re-measured production at the same DES.
+  Comparisons inside an experiment are unaffected; across experiments, read costs within ~10%.
+- **Vision at low resolution loops:** below full resolution the VL model often repeats until the
+  2048-token cap (81 and 52 truncated answers at the two lower caps), which inflates their latency
+  and cost; a repetition penalty or a lower token cap was not tried.

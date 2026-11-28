@@ -1,8 +1,7 @@
 # EKS for gpu-llm-serving
 
 Terraform for running the same Kubernetes manifests as the local k3s setup on
-AWS, with a real GPU node pool. It expresses the design of
-`deploy/cloud/eksctl-cluster.yaml` and is meant to replace it.
+AWS, with a real GPU node pool.
 
 ## What it creates
 
@@ -72,7 +71,7 @@ Pick **one** of these:
   terraform output -raw storage_class_manifest | kubectl apply -f -
   ```
 
-  Do **not** reuse `scripts/cluster/bootstrap.sh` as is. Its values are for
+  Do **not** reuse `infra/cluster/bootstrap.sh` as is. Its values are for
   single-node WSL2: GPU time-slicing, NodePorts, and a fixed Grafana password.
 
 Why the RuntimeClass is needed: the base vLLM Deployment and the DCGM exporter
@@ -85,8 +84,8 @@ admission rejects the pods.
 ```bash
 kubectl get nodes -l node-pool=gpu-l4 \
   -o custom-columns=NAME:.metadata.name,GPU:.status.allocatable.nvidia\\.com/gpu
-kubectl apply -k deploy/k8s/monitoring          # DCGM exporter, ServiceMonitor, dashboard
-kubectl apply -k deploy/k8s/overlays/cloud-gpu-pool
+kubectl apply -k observability/k8s                # DCGM exporter, ServiceMonitor, dashboard
+kubectl apply -k project/deploy/overlays/cloud-gpu-pool
 kubectl -n llm-serving get pvc model-cache      # Bound on shared-rwx (EFS)
 kubectl -n llm-serving rollout status deploy/vllm
 ```
@@ -128,7 +127,7 @@ KEDA keeps working unchanged in either case.
 ## Destroy
 
 ```bash
-kubectl delete -k deploy/k8s/overlays/cloud-gpu-pool   # releases LBs/PVCs first
+kubectl delete -k project/deploy/overlays/cloud-gpu-pool   # releases LBs/PVCs first
 terraform destroy
 ```
 

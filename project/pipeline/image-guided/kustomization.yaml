@@ -5,5 +5,5 @@ configMapGenerator:
   - name: pipeline-config
     literals:
       - INPUT_MODE=image
-      - PREPROCESS=columns
+      - PREPROCESS=columns  # unused in image mode (no OCR text is sent); kept valid for the app's config check
       - GUIDED_DECODING=true

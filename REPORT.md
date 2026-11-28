@@ -1,6 +1,6 @@
 # Report — production-style LLM serving on one GPU
 
-**What:** an invoice-extraction service (OCR words → JSON fields) served by vLLM on Kubernetes,
+**What:** an invoice-extraction service (OCR words, optionally the page image → JSON fields) served by vLLM on Kubernetes,
 with GPU scheduling, a gateway, queue-depth autoscaling, observability and an experiment loop that
 measures task quality and system cost together. One RTX 3080 (10 GB, shared with a desktop), WSL2,
 k3s. All numbers measured; costs are estimates. Details: [README.md](README.md).
@@ -9,11 +9,14 @@ k3s. All numbers measured; costs are estimates. Details: [README.md](README.md).
 
 | Quality | | System | |
 |---|---|---|---|
-| DES (consolidated) | **0.798** | documents / s | 3.38 |
-| EMS · exact fields | 0.766 | latency p50 / p95 | 4.4 / 7.1 s |
-| ESS · entities | 0.875 | chat tok/s at saturation | ~2.1k |
-| SSS · free text | 0.797 | engine start, cold → warm | 110 → 6 s |
-| valid JSON | 99% | est. $ / 1k documents (L4) | $0.066 |
+| DES (consolidated) | **0.798** | est. $ / 1k documents (L4) | **$0.062** |
+| EMS · exact fields | 0.767 | documents / s | 3.62 |
+| ESS · entities | 0.871 | latency p50 / p95 | 4.0 / 6.6 s |
+| SSS · free text | 0.798 | chat tok/s at saturation | ~2.1k |
+| valid JSON | 98% | engine start, cold → warm | 110 → 6 s |
+
+Latest production measurement (experiment 04, strict guided schema); experiment 01 measured the
+same configuration at the same DES and $0.066 (run-to-run variance).
 
 DES = 0.60·EMS (character-exact: codes, dates, amounts) + 0.25·ESS (Levenshtein: names,
 addresses) + 0.15·SSS (embedding similarity: item descriptions).
@@ -69,7 +72,9 @@ addresses) + 0.15·SSS (embedding similarity: item descriptions).
 ## Limitations and next steps
 
 Single shared GPU (no tensor parallelism, scaling shown as a control loop only), WSL2 networking
-quirks, cost extrapolated from a different GPU, synthetic-looking invoices with some label noise.
+quirks, cost extrapolated from a different GPU, synthetic-looking invoices with some label noise,
+experiments 01–03 run with the earlier (all-optional) guided schema, low-resolution vision variants
+looping to the token cap.
 For production: GPU node pool via the Terraform in `infra/terraform/aws-eks`, KV-aware routing
 (Gateway API Inference Extension), canary model rollouts gated by DES on a shadow set, per-tenant
 token quotas, SLO alerts on TTFT and the online quality proxies.

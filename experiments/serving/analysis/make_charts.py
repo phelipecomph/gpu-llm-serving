@@ -225,7 +225,7 @@ if tl.exists():
     fig.savefig(CHARTS / "autoscale.png")
     plt.close(fig)
     b = RES / "autoscale-timeslice" / "bench.json"
-    md += ["## 4. Autoscaling on queue depth (single GPU, time-sliced)", ""]
+    md += ["## 4. Autoscaling on queue depth (Qwen2.5-1.5B-AWQ, single GPU time-sliced, 0.28 of VRAM per replica)", ""]
     if b.exists():
         md += table([row(load(b), {"run": "ShareGPT, c=64, 3000 prompts, KEDA 1→2"})])
     md += ["![autoscale](../../../docs/charts/autoscale.png)", ""]

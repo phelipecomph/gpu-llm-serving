@@ -15,7 +15,7 @@ Format: decision, alternatives considered, why. Newest last.
 
 ## D-002 — Kubernetes: k3s single node + NVIDIA device plugin (no GPU Operator)
 
-- **Decision:** k3s v1.37 on WSL2 with NVIDIA Container Toolkit on the host and the
+- **Decision:** k3s (latest stable at install time, v1.37 here) on WSL2 with NVIDIA Container Toolkit on the host and the
   `nvidia-device-plugin` Helm chart (v0.20.2) with `runtimeClassName: nvidia`.
 - **Alternatives:** GPU Operator; kind/k3d; Docker Compose fallback.
 - **Why:** GPU Operator manages drivers/toolkit on the node, which does not apply on WSL2 (the driver
@@ -56,10 +56,15 @@ Format: decision, alternatives considered, why. Newest last.
 |---|---|---|
 | `gpu-memory-utilization` | 0.55 | Fraction of *total* VRAM. The display shares the GPU; 0.9 would OOM at startup when the desktop uses 3+ GiB. |
 | `max-model-len` | 4096 | Target workload fits in 4k; a shorter max length = more sequences fit in KV cache. |
-| `max-num-seqs` | 64 | Batch ceiling. KV cache holds ~19 *full-context* sequences, but typical requests are far shorter, so 64 lets the scheduler pack more. Tuned in Phase 4. |
-| `enable-prefix-caching` | true | Shared system prompts reuse KV blocks. A/B tested in Phase 4. |
+| `max-num-seqs` | 64 | Batch ceiling. KV cache holds ~19 *full-context* sequences, but typical requests are far shorter, so 64 lets the scheduler pack more. Tuned in experiments/serving/results/RESULTS.md §2b. |
+| `enable-prefix-caching` | true | Shared system prompts reuse KV blocks. A/B tested in experiments/serving/results/RESULTS.md §2a. |
 | `quantization` | awq_marlin | Fast int4 kernels on sm_86. |
 | `shutdown-timeout` | 30 | Drain in-flight requests on SIGTERM (with a 10 s `preStop` so endpoints are removed first). |
+| `structured-outputs-config` | xgrammar, `disable_any_whitespace` | Compact guided JSON (D-018). |
+
+These are the production (3B AWQ) values. Exceptions: the 7B AWQ config needs 0.80 of VRAM and
+16 sequences to fit; the vision model (Qwen2.5-VL-3B AWQ) uses 0.62, 32 sequences, an 8192-token
+context, `limit-mm-per-prompt` (one image) and `mm-processor-kwargs` (image resolution cap).
 
 ## D-007 — Probes: `/health` behind a long startupProbe
 
@@ -76,7 +81,8 @@ Format: decision, alternatives considered, why. Newest last.
 
 - **Decision:** 2-replica nginx in front of vLLM: Bearer API key from a Secret, `limit_req` keyed on
   the key (100 r/s, burst 200), `proxy_buffering off` for SSE streaming, 300 s read timeout.
-  A NetworkPolicy allows only the gateway, Prometheus and the load generator to reach vLLM.
+  A NetworkPolicy allows only the gateway, Prometheus, the load generator and in-cluster clients
+  labeled `llm-serving/client: "true"` (the doc-extractor app) to reach vLLM.
 - **Alternatives:** LiteLLM / Envoy AI Gateway / KServe; Traefik ingress.
 - **Why:** smallest moving part that covers auth, rate limiting and streaming. A real deployment
   would add per-tenant quotas (tokens, not requests) and canary routing by model version.

@@ -17,6 +17,7 @@ infra/
                                  24 GB sizing via CLI overrides
     autoscaling/                 KEDA ScaledObject on vLLM queue depth
   terraform/aws-eks/             VPC + EKS + L4 GPU node group + EFS (+ optional add-ons)
+  tools/check_openai_compat.py   gateway check with the official openai SDK (`make api-check`)
 ```
 
 ## Environments
@@ -39,6 +40,7 @@ the managed-cloud path.
 sudo make infra-host        # once per host
 make infra-cluster          # device plugin, KEDA, registry
 make tf-validate            # terraform fmt + validate (no AWS credentials needed)
+make api-check              # after deploy: OpenAI API via the gateway (models, chat, SSE, json_schema, 401)
 ```
 
 Design decisions (probes, drain, cache, gateway, autoscaling signal) are in `DECISIONS.md`.

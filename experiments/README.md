@@ -84,9 +84,9 @@ concurrency sweep and saturation point, `max-num-seqs` and prefix-caching A/B, F
 
 ## Adding an experiment
 
-1. `mkdir experiments/project/04-x/variants/{a,b}`; each variant is a kustomization listing
+1. `mkdir experiments/project/05-x/variants/{a,b}`; each variant is a kustomization listing
    `infra/platform/base`, `project/deploy/base` and the components to combine
    (`project/model/*`, `project/pipeline/*`, an `override/` component for one-off flags).
 2. Write `experiment.yaml` (name, question, changes, eval, variants; `gpu_sharing: timeslice`
    on a variant that needs two GPU units; `eval.image: true` for vision pipelines).
-3. `make validate && make experiment EXP=experiments/project/04-x`.
+3. `make validate && make experiment EXP=experiments/project/05-x`.

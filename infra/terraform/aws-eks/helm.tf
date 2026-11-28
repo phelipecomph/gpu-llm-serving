@@ -1,4 +1,4 @@
-# Same charts and versions as scripts/cluster/bootstrap.sh, with cloud values
+# Same charts and versions as infra/cluster/bootstrap.sh, with cloud values
 # instead of the single-node WSL2 profile (no time-slicing, no NodePorts, no
 # fixed Grafana password). Off by default: see README.
 

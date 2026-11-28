@@ -18,9 +18,11 @@ project/
 ## Pipeline
 
 ```
-invoice image ──OCR──▶ words + boxes ──preprocess──▶ text ──LLM (vLLM)──▶ JSON ──validate──▶ fields
-               (RapidOCR,           (raw | layout)          (guided by         (pydantic
-                cached)                                      JSON schema)       schema)
+invoice image ──OCR──▶ words + boxes ──preprocess──▶ text ──┐
+               (RapidOCR,       (raw | layout | columns)    ├─ LLM (vLLM) ──▶ JSON ──validate──▶ fields
+                cached)                                      │  (guided by      (pydantic
+invoice image ──────────────── page image (base64) ─────────┘   JSON schema)     schema)
+                                (INPUT_MODE image | image+text; needs a vision-language model)
 ```
 
 - **OCR** runs once in `data/prepare_invoices.py` (RapidOCR, ONNX on CPU) and is cached, so
@@ -90,6 +92,7 @@ make project-data     # once: dataset + OCR
 make project-build    # tests (local + in the image), build, push to the local registry
 make project-deploy   # platform + app with the production model/pipeline
 make smoke            # one extraction through the gateway
+make api-check        # OpenAI API surface, checked with the official openai SDK
 GATEWAY_API_KEY=... project/eval/run_eval.py --out /tmp/eval.json   # full offline evaluation
 ```
 

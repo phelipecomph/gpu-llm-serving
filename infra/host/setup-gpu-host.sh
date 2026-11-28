@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-time host bootstrap for a single-GPU dev node (tested on WSL2 Ubuntu 26.04).
 # Installs NVIDIA Container Toolkit (Docker GPU runtime) and k3s (single node).
-# Must run as root: sudo bash scripts/host/setup-gpu-host.sh [toolkit|k3s|all]
+# Must run as root: sudo bash infra/host/setup-gpu-host.sh [toolkit|k3s|all]
 set -euo pipefail
 
 STEP="${1:-all}"

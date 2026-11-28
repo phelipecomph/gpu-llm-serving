@@ -77,7 +77,7 @@ Quality (GSM8K test, first 250 questions, greedy, exact match on the final numbe
 
 ![quantization](../../../docs/charts/quantization.png)
 
-## 4. Autoscaling on queue depth (single GPU, time-sliced)
+## 4. Autoscaling on queue depth (Qwen2.5-1.5B-AWQ, single GPU time-sliced, 0.28 of VRAM per replica)
 
 | run | ok | fail | req/s | out tok/s | TTFT p50 (ms) | TTFT p95 (ms) | ITL p50 (ms) | TPOT p95 (ms) | E2E p95 (s) | error rate |
 |---|---|---|---|---|---|---|---|---|---|---|
