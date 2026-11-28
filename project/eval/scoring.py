@@ -55,7 +55,7 @@ def _cos(a, b) -> float:
     num = sum(x * y for x, y in zip(a, b, strict=True))
     da = sum(x * x for x in a) ** 0.5
     db = sum(y * y for y in b) ** 0.5
-    return max(0.0, num / (da * db)) if da and db else 0.0
+    return float(max(0.0, num / (da * db))) if da and db else 0.0
 
 
 def _align(pred_items: list[dict], gt_items: list[dict]) -> list[dict | None]:

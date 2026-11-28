@@ -53,6 +53,17 @@ async def _model(app: FastAPI) -> str:
     return s.llm_model
 
 
+def _blank_to_none(v):
+    """Guided decoding tends to emit "" for absent fields; the contract is null."""
+    if isinstance(v, dict):
+        return {k: _blank_to_none(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_blank_to_none(x) for x in v]
+    if isinstance(v, str) and not v.strip():
+        return None
+    return v
+
+
 @app.get("/healthz")
 async def healthz():
     return {"ok": True}
@@ -129,7 +140,7 @@ async def extract(req: ExtractRequest) -> ExtractResponse:
             pipeline=pipeline,
         )
     try:
-        invoice = Invoice.model_validate(raw)
+        invoice = Invoice.model_validate(_blank_to_none(raw))
     except ValidationError as e:
         m.REQUESTS.labels("schema_error").inc()
         return ExtractResponse(

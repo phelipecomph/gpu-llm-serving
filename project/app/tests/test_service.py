@@ -87,3 +87,12 @@ def test_metrics_exposed(client):
 
 def test_requires_input(client):
     assert client.post("/v1/extract", json={"document_id": "x"}).status_code == 422
+
+
+@respx.mock
+def test_blank_strings_become_null(client):
+    respx.post(f"{BASE}/chat/completions").mock(
+        return_value=completion('{"header": {"invoice_no": "", "iban": " "}, "items": [], "summary": {}}')
+    )
+    body = client.post("/v1/extract", json=DOC).json()
+    assert body["fields"]["header"]["invoice_no"] is None and body["fields"]["header"]["iban"] is None
