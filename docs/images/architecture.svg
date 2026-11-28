@@ -74,7 +74,7 @@
   <rect x="586" y="74" width="238" height="220" rx="8" fill="#fff" stroke="#1D4ED8" stroke-width="1.2"/>
   <text x="598" y="94" class="k">GPU NODE</text>
   <rect x="598" y="102" width="214" height="104" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/>
-  <text x="610" y="124" class="t">vLLM v0.34 pod</text>
+  <text x="610" y="124" class="t">vLLM v0.34.0 pod</text>
   <text x="610" y="142" class="s">OpenAI API · continuous batching</text>
   <text x="610" y="158" class="s">≤64 seqs · 80k-token KV cache</text>
   <text x="610" y="174" class="s">prefix cache · structured outputs</text>

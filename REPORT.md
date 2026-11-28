@@ -32,12 +32,19 @@ addresses) + 0.15·SSS (embedding similarity: item descriptions).
    ready in ~60 s, TTFT p95 2.4 → 0.4 s); it pays off when each replica has its own GPU.
 4. **Data preprocessing beat every model change.** Rebuilding OCR lines and un-interleaving
    two-column blocks took DES from 0.37 to 0.80 at the same throughput.
-5. **Generic benchmarks did not predict task quality.** AWQ 1.5B scored higher than FP16 on the
-   task (0.657 vs 0.592) while GSM8K ranked them the other way round.
+5. **Quantization did not cost task quality.** 1.5B AWQ beat its own FP16 version on this task
+   (0.657 vs 0.592 DES); this repo's GSM8K check ranks them the other way, so the task score decides.
 6. **Reading the page image buys the best quality, at a price.** A 3B vision-language model on
    image + OCR text reached 0.883 DES (+0.085 over production, above the 7B text model) at 2.4× the
    cost per document. Image-only quality follows resolution (0.63 → 0.86) and so does cost
    (2× → 3.8× production). Production stays on text; image + OCR is the accuracy tier.
+   *Next: route only low-confidence documents to the image + OCR tier, so most pages pay text-tier cost.*
+
+The prod row is re-measured inside each experiment; run-to-run variance ≈ ±3.4% in throughput and
+cost (3 runs: 3.38–3.62 docs/s, same DES).
+
+**Self-hosting at volume.** At the production throughput, 1M documents/month ≈ 77 GPU-hours ≈ $54 on an L4
+($0.7068/h, `g2-standard-4`): the self-hosting break-even question in concrete numbers.
 
 ## Key decisions
 

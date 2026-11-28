@@ -22,7 +22,7 @@ infra/
 
 ## Environments
 
-| | Local (this repo's measurements) | Cloud (validated, not applied) |
+| | Local (this repo's measurements) | Cloud (`terraform validate` only, not applied) |
 |---|---|---|
 | Host | WSL2 + RTX 3080 10 GB shared with the desktop | GKE `g2-standard-4` nodes, 1× L4 24 GB each |
 | Provisioning | `sudo make infra-host` (toolkit + k3s) | `infra/terraform/gcp-gke` |

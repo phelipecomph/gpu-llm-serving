@@ -10,7 +10,7 @@ estimates are labeled as such. The one-page summary is in [REPORT.md](REPORT.md)
 
 ## Headline numbers
 
-Production configuration: **Qwen2.5-3B-Instruct-AWQ** on vLLM 0.34, `columns` OCR preprocessing,
+Production configuration: **Qwen2.5-3B-Instruct-AWQ** on vLLM 0.34.0 (`vllm/vllm-openai:v0.34.0`), `columns` OCR preprocessing,
 JSON-schema guided decoding; 485 invoices, 16 concurrent requests through the gateway. Latest
 measurement of production: the `text-3b` variant of experiment 04 (strict guided schema, D-024).
 Experiment 01 measured the same configuration with the earlier schema at the same DES and
@@ -62,7 +62,7 @@ flowchart LR
     gw["gateway (nginx ×2)\nauth · per-key rate limit\nSSE · least_conn over pods"]
     app["doc-extractor ×2\nOCR words → columns text (+ page image:\nINPUT_MODE text | image | image+text)\n→ guided JSON → validate"]
     subgraph gpu["GPU node — nvidia.com/gpu"]
-      vllm["vLLM v0.34\nQwen2.5-3B-Instruct-AWQ\nprefix cache · guided decoding"]
+      vllm["vLLM v0.34.0\nQwen2.5-3B-Instruct-AWQ\nprefix cache · guided decoding"]
     end
     pvc[("model-cache PVC\nweights + torch.compile cache")]
     job["model-prefetch Job"]
@@ -145,6 +145,10 @@ kind is scored with the metric that matches how it fails — details in [project
 Each experiment deploys its variants on the cluster, evaluates all 485 invoices through the gateway
 and reads GPU/serving metrics over the same window ([how](experiments/README.md)).
 
+The prod row is re-measured inside each experiment; run-to-run variance ≈ ±3.4% in throughput and
+cost (3 runs: 3.38–3.62 docs/s, same DES;
+[production-runs.json](experiments/project/production-runs.json), `make charts`).
+
 **01 · Model size and quantization** — [report](experiments/project/01-model-frontier/results/REPORT.md)
 
 | Model | DES | EMS | ESS | SSS | docs/s | p95 (s) | GPU energy/doc | $/1k docs (est.) |
@@ -158,8 +162,9 @@ and reads GPU/serving metrics over the same window ([how](experiments/README.md)
 Smaller is faster and cheaper, and the score falls fast: 0.5B gives 1.9× the throughput of 3B at
 55% of its DES. 7B buys +0.034 DES (mostly entities and free text) for 0.63× the throughput and
 1.6× the cost; exact fields do not improve, because they are capped by OCR errors and a few noisy
-labels rather than by the model. On this task the **AWQ 1.5B beat its FP16 original**, while
-GSM8K says the opposite (64.8% vs 72.4%): generic benchmarks did not predict task quality here.
+labels rather than by the model. The **1.5B AWQ beat its own FP16 version on this task**. (This
+repo's own GSM8K check ranks them the other way, 64.8% vs 72.4%:
+[serving results §3](experiments/serving/results/RESULTS.md).)
 The 7B model only fits at 80% of VRAM with 16 sequences, and needs the desktop to hold < 2 GiB.
 
 **02 · Batching and parallelism** (Qwen2.5-1.5B AWQ, 32 concurrent) — [report](experiments/project/02-serving-parallelism/results/REPORT.md)
@@ -197,12 +202,12 @@ the pipeline decides what reaches the model. Image resolution is capped with vLL
 
 | Variant | Input to the model | DES | EMS | ESS | SSS | docs/s | p95 (s) | GPU energy/doc | $/1k docs (est.) |
 |---|---|---|---|---|---|---|---|---|---|
-| **text 3B** (prod) | OCR text (`columns`) | 0.798 | 0.767 | 0.871 | 0.798 | 3.62 | 6.6 | 70 J | **0.054** |
-| VL 3B | OCR text (`columns`) | 0.764 | 0.692 | 0.904 | 0.822 | 4.12 | 5.8 | 75 J | 0.048 |
-| VL 3B | image, ≤ 768 visual tokens | 0.627 | 0.518 | 0.773 | 0.819 | 1.79 | 25.2 | 174 J | 0.110 |
-| VL 3B | image, ≤ 1280 visual tokens | 0.728 | 0.636 | 0.859 | 0.881 | 1.56 | 31.5 | 199 J | 0.126 |
-| VL 3B | image, full 1240×1754 (~2.8k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.209 |
-| VL 3B | **image (≤ 1280 visual tokens) + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.129 |
+| **Qwen2.5-3B-Instruct-AWQ** (prod) | OCR text (`columns`) | 0.798 | 0.767 | 0.871 | 0.798 | 3.62 | 6.6 | 70 J | **0.054** |
+| Qwen2.5-VL-3B-Instruct-AWQ | OCR text (`columns`) | 0.764 | 0.692 | 0.904 | 0.822 | 4.12 | 5.8 | 75 J | 0.048 |
+| Qwen2.5-VL-3B-Instruct-AWQ | image, ≤ 768 visual tokens | 0.627 | 0.518 | 0.773 | 0.819 | 1.79 | 25.2 | 174 J | 0.110 |
+| Qwen2.5-VL-3B-Instruct-AWQ | image, ≤ 1280 visual tokens | 0.728 | 0.636 | 0.859 | 0.881 | 1.56 | 31.5 | 199 J | 0.126 |
+| Qwen2.5-VL-3B-Instruct-AWQ | image, full 1240×1754 (~2.8k visual tokens) | 0.857 | 0.796 | 0.947 | 0.953 | 0.94 | 26.7 | 335 J | 0.209 |
+| **Qwen2.5-VL-3B-Instruct-AWQ** | **image (≤ 1280 visual tokens) + OCR text** | **0.883** | **0.842** | 0.941 | 0.950 | 1.53 | 15.1 | 205 J | 0.129 |
 
 - **The best quality of the project comes from giving the model both views.** Image + OCR text
   reaches 0.883 DES (+0.085 over production, above the 7B text model's 0.832) at 2.4× the cost per
@@ -217,6 +222,7 @@ the pipeline decides what reaches the model. Image resolution is capped with vLL
 - **Decision:** production stays on the text model at $0.054 per 1k documents. Image + OCR is the
   quality tier: worth it for a second pass on documents with low-confidence fields, or for a
   customer who pays for accuracy; the cost model above prices that choice per document.
+- **Next: route only low-confidence documents to the image + OCR tier, so most pages pay text-tier cost.** (Next work, not a result.)
 - **Two incidents on the way** (D-024): a reordered prompt sentence made the text model answer `{}`
   on 29% of invoices, and the all-optional output schema let the VL model answer `{}` on 100% of
   images. The guided schema now requires every key (values stay nullable), the text prompt is
@@ -254,7 +260,11 @@ Generic chat traffic (ShareGPT) on the raw OpenAI API — [full tables](experime
 Measured throughput priced at the on-demand list price of the cloud target
 ([infra/terraform/gcp-gke](infra/terraform/gcp-gke/README.md)): GCP `g2-standard-4` (1× NVIDIA L4
 24 GB), us-central1, $0.7068/h (checked 2026-11-28). Formula: $ per 1k documents = $/h ÷ 3600 × (1 ÷ docs/s) × 1000; one model
-owns the GPU, so GPU-seconds per document is the inverse of throughput.
+owns the GPU, so GPU-seconds per document is the inverse of throughput. Production:
+$0.7068 ÷ 3600 × 0.277 s × 1000 = $0.054 per 1k documents.
+
+At this throughput, **1M documents/month ≈ 77 GPU-hours ≈ $54 on an L4**: the self-hosting break-even question in concrete numbers
+(1,000,000 × GPU-seconds per document ÷ 3600 × $/h).
 
 | Basis | Throughput | $ per 1M output tokens (L4) | $ per 1k documents (L4) |
 |---|---|---|---|
